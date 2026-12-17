@@ -161,26 +161,3 @@ python manage.py test
 The export milestone was validated with 53 passing
 automated tests on Python 3.12.
 
-## Deployment
-
-The project is configured for deployment using Vercel
-and Neon PostgreSQL.
-
-Required deployment environment variables:
-
-| Variable | Purpose |
-|----------|---------|
-| DJANGO_SECRET_KEY | Django security key |
-| DJANGO_DEBUG | Set to False |
-| DATABASE_URL | PostgreSQL connection string |
-| DJANGO_REQUIRE_POSTGRES | Set to True |
-| DJANGO_ALLOWED_HOSTS | Authorized deployment hostnames |
-| DJANGO_CSRF_TRUSTED_ORIGINS | Trusted HTTPS origins |
-
-SQLite is used for local development, while PostgreSQL
-provides persistent database storage for online deployment.
-
-## Project Status
-
-Academic project prototype prepared for deployment,
-demonstration, testing, and further development.
