@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Property Profile{% endblock %}
+{% block page_heading %}Property Profile{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <section class="management-card detail-card">
+
+        {% if messages %}
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <header class="page-header">
+
+            <div>
+                <h1>
+                    Block {{ property.block_number }}
+                    - Lot {{ property.lot_number }}
+                </h1>
+
+                <p>{{ property.address|default:"No address recorded." }}</p>
+            </div>
+
+            <a href="{% url 'properties:update' property.pk %}" class="primary-button">
+                Edit Property
+            </a>
+
+        </header>
+
+        <p>
+            Occupancy:
+            {{ property.get_occupancy_status_display }}
+        </p>
+
+        <p>
+            Notes: {{ property.notes|default:"None" }}
+        </p>
+
+        <hr>
+
+        <div class="page-header">
+
+            <h2>Current Members</h2>
+
+            <a href="{% url 'properties:assign' property.pk %}" class="primary-button">
+                + Assign Member
+            </a>
+
+        </div>
+
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Member</th>
+                        <th scope="col">Relationship</th>
+                        <th scope="col">Primary Contact</th>
+                        <th scope="col">Start Date</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for assignment in current_assignments %}
+
+                        <tr>
+
+                            <td>
+                                {{ assignment.member.first_name }}
+                                {{ assignment.member.last_name }}
+                            </td>
+
+                            <td>
+                                {{ assignment.get_relationship_display }}
+                            </td>
+
+                            <td>
+                                {{ assignment.is_primary_contact|yesno:"Yes,No" }}
+                            </td>
+
+                            <td>{{ assignment.start_date }}</td>
+
+                            <td>
+
+                                <form
+                                    method="POST"
+                                    action="{% url 'properties:end_assignment' assignment.pk %}"
+                                >
+
+                                    {% csrf_token %}
+
+                                    <button type="submit" class="secondary-button">
+                                        End Assignment
+                                    </button>
+
+                                </form>
+
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="5">No members assigned.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <hr>
+
+        <h2>Previous Assignments</h2>
+
+        <div class="table-wrapper">
+            <table class="member-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Relationship</th>
+                    <th scope="col">Start Date</th>
+                    <th scope="col">End Date</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for assignment in past_assignments %}
+
+                    <tr>
+
+                        <td>
+                            {{ assignment.member.first_name }}
+                            {{ assignment.member.last_name }}
+                        </td>
+
+                        <td>{{ assignment.get_relationship_display }}</td>
+
+                        <td>{{ assignment.start_date }}</td>
+
+                        <td>{{ assignment.end_date }}</td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="4">No previous assignments.</td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+            </table>
+        </div>
+
+        <br>
+
+        <a href="{% url 'properties:list' %}" class="secondary-button">
+            Back to Properties
+        </a>
+
+    </section>
+
+</div>
+
+{% endblock %}

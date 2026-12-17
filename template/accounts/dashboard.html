@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}
+    Dashboard | HOA Management System
+{% endblock %}
+
+{% block page_heading %}
+    Dashboard
+{% endblock %}
+
+{% block content %}
+
+<section class="dashboard-welcome">
+
+    <h1>
+        Welcome,
+        {{ request.user.get_full_name|default:request.user.username }}!
+    </h1>
+
+    <p>
+        Homeowners Association Management Portal.
+    </p>
+
+</section>
+
+
+<section class="dashboard-grid">
+
+    <a href="{% url 'members:list' %}" class="dashboard-card">
+        <h3>Member Management</h3>
+        <p>Manage homeowner records.</p>
+    </a>
+
+    <a href="{% url 'properties:list' %}" class="dashboard-card">
+        <h3>Property Management</h3>
+        <p>Manage block, lot, and occupancy information.</p>
+    </a>
+
+    <a href="{% url 'assessments:list' %}" class="dashboard-card">
+        <h3>Assessment Management</h3>
+        <p>Manage dues and assessment verification.</p>
+    </a>
+
+    <a href="{% url 'payments:list' %}" class="dashboard-card">
+        <h3>Payment Management</h3>
+        <p>Manage financial transactions.</p>
+    </a>
+
+    <a href="{% url 'receipts:list' %}" class="dashboard-card">
+        <h3>Receipt Management</h3>
+        <p>Retrieve payment receipts.</p>
+    </a>
+
+</section>
+
+{% endblock %}

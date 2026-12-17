@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <title>{{ report.title }}</title>
+    {% include "partials/favicon.html" with icon="📊" %}
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 25px;
+            color: #222;
+        }
+
+        a {
+            color: #263746;
+            text-decoration: none;
+        }
+
+        a:hover {
+            color: #315d7b;
+            text-decoration: underline;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 12px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 7px;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            background: #e8edf3;
+        }
+
+        .actions,
+        .filter-form {
+            margin-bottom: 20px;
+        }
+
+        .actions,
+        .filter-form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .report-button {
+            display: inline-block;
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 6px;
+            background: #142d42;
+            color: white;
+            font: bold 13px Arial, sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .report-button:hover {
+            background: #244a67;
+            color: white;
+            text-decoration: none;
+        }
+
+        .summary {
+            margin-top: 15px;
+        }
+
+        @media print {
+
+            .actions,
+            .filter-form {
+                display: none;
+            }
+
+            body {
+                margin: 8mm;
+            }
+
+            table {
+                font-size: 9px;
+            }
+
+            thead {
+                display: table-header-group;
+            }
+
+            tr {
+                page-break-inside: avoid;
+            }
+
+            @page {
+                size: legal landscape;
+                margin: 10mm;
+            }
+        }
+        .return-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 25px;
+            margin-bottom: 20px;
+        }
+
+        @media print {
+            .return-actions {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="actions">
+
+        <a class="report-button" href="{% url 'reports:index' %}">Reports</a>
+        <button class="report-button" onclick="window.print()">
+            Print
+        </button>
+
+        <a class="report-button" href="{% url 'reports:additional_report_pdf' report.report_type %}?{{ request.GET.urlencode }}">
+            Download PDF
+        </a>
+
+        <a class="report-button" href="{% url 'reports:additional_report_excel' report.report_type %}?{{ request.GET.urlencode }}">
+            Download Excel
+        </a>
+
+    </div>
+
+    <h1>{{ report.title }}</h1>
+
+    <p>Internal HOA administrative report. Financial amounts in PHP.</p>
+    <p>{{ report.period_label }}</p>
+    {% if report.notice %}<p>{{ report.notice }}</p>{% endif %}
+
+    {% if report.date_filter %}
+
+    <form method="GET" class="filter-form">
+
+        <label>
+            {{ report.date_filter_label }} from:
+        </label>
+
+        <input
+            type="date"
+            name="start_date" {% if report.report_type == "financial-ledger" %}required{% endif %}
+            value="{{ request.GET.start_date }}"
+        >
+
+        <label>
+            To:
+        </label>
+
+        <input
+            type="date"
+            name="end_date" {% if report.report_type == "financial-ledger" %}required{% endif %}
+            value="{{ request.GET.end_date }}"
+        >
+
+        <button class="report-button" type="submit">
+            Apply Filter
+        </button>
+
+    </form>
+
+    {% endif %}
+
+    <div class="summary">
+
+        {% for item in report.summary %}
+
+            <p>
+                <strong>{{ item.label }}:</strong>
+                {% if "PHP" in item.label %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}
+            </p>
+
+        {% endfor %}
+
+    </div>
+
+    <table>
+
+        <thead>
+            <tr>
+                {% for column in report.columns %}
+                    <th scope="col">{{ column.label }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for row in report.rows %}
+
+                <tr>
+
+                    {% for cell in row.cells %}
+                        <td>{{ cell|default_if_none:"" }}</td>
+                    {% endfor %}
+
+                </tr>
+
+            {% empty %}
+
+                <tr>
+                    <td colspan="{{ report.columns|length }}">
+                        No records found.
+                    </td>
+                </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+    <div class="return-actions">
+    <a href="{% url 'reports:index' %}" class="report-button">
+        &larr; Back to Reports
+    </a>
+
+    <a href="{% url 'dashboard' %}" class="report-button">
+        &larr; Back to Site
+    </a>
+    </div>
+</body>
+</html>

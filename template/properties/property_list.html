@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Property Management{% endblock %}
+{% block page_heading %}Property Management{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <header class="page-header">
+
+        <div>
+            <h1>Registered Properties</h1>
+            <p>Total Properties: {{ total_properties }}</p>
+        </div>
+
+        <a href="{% url 'properties:create' %}" class="primary-button">
+            + Register Property
+        </a>
+
+    </header>
+
+
+    <section class="management-card">
+
+        <form method="GET" class="search-form">
+
+            <input
+                type="text"
+                name="q"
+                value="{{ query }}"
+                placeholder="Search block or lot..."
+            >
+
+            <select name="status" class="form-control">
+
+                <option value="">All Occupancy Statuses</option>
+
+                <option value="OCCUPIED"
+                    {% if status == 'OCCUPIED' %}selected{% endif %}>
+                    Occupied
+                </option>
+
+                <option value="VACANT"
+                    {% if status == 'VACANT' %}selected{% endif %}>
+                    Vacant
+                </option>
+
+            </select>
+
+            <button class="secondary-button">Search</button>
+
+        </form>
+
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Property ID</th>
+                        <th scope="col">Block</th>
+                        <th scope="col">Lot</th>
+                        <th scope="col">Occupancy</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for property in properties %}
+
+                        <tr>
+
+                            <td>PROP-{{ property.pk|stringformat:"05d" }}</td>
+
+                            <td>{{ property.block_number }}</td>
+
+                            <td>{{ property.lot_number }}</td>
+
+                            <td>
+                                <span class="status-badge {{ property.occupancy_status|lower }}">
+                                    {{ property.get_occupancy_status_display }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <a href="{% url 'properties:detail' property.pk %}">
+                                    View Details
+                                </a>
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="5">No properties found.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="pagination" aria-label="Property pages">
+
+            {% if page_obj.has_previous %}
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+            {% endif %}
+
+            <span>
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+            {% endif %}
+
+        </nav>
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

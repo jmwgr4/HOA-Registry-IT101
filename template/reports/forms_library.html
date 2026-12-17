@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Forms Library{% endblock %}
+
+{% block content %}
+
+<h1>Forms Library</h1>
+
+<p>
+    Download provisional HOA forms or generate printable copies
+    of existing system records.
+</p>
+
+<p>
+    <strong>Notice:</strong>
+    These documents are temporary templates and remain subject
+    to client validation and revision.
+</p>
+
+<div class="table-wrapper">
+    <table class="member-table">
+        <thead>
+            <tr>
+                <th scope="col">Form</th>
+                <th scope="col">Description</th>
+                <th scope="col">Available Actions</th>
+            </tr>
+        </thead>
+
+    <tbody>
+
+        {% for form in forms %}
+
+        <tr>
+
+            <td>
+                <strong>{{ form.title }}</strong>
+            </td>
+
+            <td>
+                {{ form.description }}
+            </td>
+
+            <td>
+
+                <p>
+                    <a href="{% url 'reports:blank_form_pdf' form.slug %}" class="primary-button">
+                        Download Blank PDF
+                    </a>
+                </p>
+
+                <p>
+                    <a href="{{ form.online_path }}" class="secondary-button">
+                        Open Online Form / Module
+                    </a>
+                </p>
+
+                <form
+                    method="GET"
+                    action="{% url 'reports:completed_form_pdf' form.slug %}"
+                >
+
+                    <label>
+                        Existing Record ID:
+                    </label>
+
+                    <input
+                        type="number"
+                        name="record_id"
+                        min="1"
+                        required
+                    >
+
+                    <button type="submit" class="primary-button">
+                        Download Completed PDF
+                    </button>
+
+                </form>
+
+            </td>
+
+        </tr>
+
+        {% empty %}
+
+        <tr>
+            <td colspan="3">No forms are currently available.</td>
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+    </table>
+</div>
+<div class="page-return">
+    <a href="{% url 'reports:index' %}" class="secondary-button">
+        &larr; Back to Reports
+    </a>
+
+    <a href="{% url 'dashboard' %}" class="secondary-button">
+        &larr; Back to Site
+    </a>
+</div>
+{% endblock %}

@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Member Management{% endblock %}
+
+{% block page_heading %}Member Management{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <header class="page-header">
+
+        <div>
+            <h1>Registered Members</h1>
+            <p>Total Members: {{ total_members }}</p>
+        </div>
+
+        <a href="{% url 'members:create' %}" class="primary-button">
+            + Add Member
+        </a>
+
+    </header>
+
+
+    <section class="management-card">
+
+        <form method="GET" class="search-form">
+
+            <input
+                type="text"
+                name="q"
+                placeholder="Search name, contact, or email..."
+                value="{{ query }}"
+            >
+
+            <button type="submit" class="secondary-button">
+                Search
+            </button>
+
+            {% if query %}
+                <a href="{% url 'members:list' %}" class="secondary-button">
+                    Clear
+                </a>
+            {% endif %}
+
+        </form>
+
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Member ID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Assigned Property</th>
+                        <th scope="col">Contact</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for member in members %}
+
+                        <tr>
+
+                            <td>
+                                MEM-{{ member.pk|stringformat:"05d" }}
+                            </td>
+
+                            <td>
+                                <strong>
+                                    <a href="{% url 'members:detail' member.pk %}">
+                                    {{ member.first_name }}
+                                    {{ member.middle_name }}
+                                    {{ member.last_name }}
+                                    </a>
+                                    {{ member.suffix }}
+                                </strong>
+                            </td>
+
+                            <td>
+
+                                {% for assignment in member.active_property_assignments %}
+
+                                    <div class="property-reference">
+
+                                        <span>
+                                            Block {{ assignment.property.block_number }}
+                                            - Lot {{ assignment.property.lot_number }}
+                                        </span>
+
+                                        <small>
+                                            {{ assignment.get_relationship_display }}
+
+                                            {% if assignment.is_primary_contact %}
+                                                · Primary Contact
+                                            {% endif %}
+                                        </small>
+
+                                    </div>
+
+                                {% empty %}
+
+                                    <span class="muted-text">
+                                        No assigned property
+                                    </span>
+
+                                {% endfor %}
+
+                            </td>
+
+                            <td>
+                                {{ member.contact_number|default:"—" }}
+                            </td>
+
+                            <td>
+                                <span class="status-badge {{ member.status|lower }}">
+                                    {{ member.get_status_display }}
+                                </span>
+                            </td>
+
+                            <td>
+
+                                <a
+                                    href="{% url 'members:update' member.pk %}"
+                                    class="edit-link"
+                                >
+                                    Edit
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="6" class="empty-message">
+                                No member records found.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="pagination" aria-label="Member pages">
+
+            {% if page_obj.has_previous %}
+
+                <a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+
+            {% endif %}
+
+            <span>
+                Page {{ page_obj.number }}
+                of {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+
+                <a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+
+            {% endif %}
+
+        </nav>
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

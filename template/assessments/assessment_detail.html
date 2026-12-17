@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Assessment Details{% endblock %}
+{% block page_heading %}Assessment Details{% endblock %}
+
+{% block content %}
+
+<div class="form-container">
+
+    <section class="management-card detail-card">
+
+        <h1>Assessment Details</h1>
+
+
+        <h2>
+            ASM-{{ assessment.pk|stringformat:"05d" }}
+        </h2>
+
+        <p>
+            <strong>Property:</strong>
+            Block {{ assessment.property.block_number }}
+            - Lot {{ assessment.property.lot_number }}
+        </p>
+
+        <p>
+            <strong>Category:</strong>
+            {{ assessment.category.name }}
+        </p>
+
+        <p>
+            <strong>Description:</strong>
+            {{ assessment.description }}
+        </p>
+
+        <p>
+            <strong>Assessment Amount:</strong>
+            ₱{{ assessment.amount }}
+        </p>
+
+        <p>
+            <strong>Total Paid:</strong> ₱{{ total_paid }}
+        </p>
+
+        <p>
+            <strong>Outstanding Balance:</strong> ₱{{ balance_due }}
+        </p>
+
+        <p>
+            <strong>Billing Period:</strong>
+            {{ assessment.period_start|default:"Not applicable" }}
+            -
+            {{ assessment.period_end|default:"Not applicable" }}
+        </p>
+
+        <p>
+            <strong>Due Date:</strong>
+            {{ assessment.due_date }}
+        </p>
+
+        <p>
+            <strong>Status:</strong>
+            {{ assessment.get_status_display }}
+        </p>
+
+        <p>
+            <strong>Created By:</strong>
+            {{ assessment.created_by|default:"Not recorded" }}
+        </p>
+
+        <p>
+            <strong>Verified / Reviewed By:</strong>
+            {{ assessment.verified_by|default:"Not reviewed" }}
+        </p>
+
+        <p>
+            <strong>Review Date:</strong>
+            {{ assessment.verified_at|default:"Not reviewed" }}
+        </p>
+
+        <p>
+            <strong>Verification Notes:</strong>
+            {{ assessment.verification_notes|default:"None" }}
+        </p>
+
+        <hr>
+
+        {% if assessment.status == 'PENDING' %}
+
+            <h3>Assessment Verification</h3>
+
+            <form
+                method="POST"
+                action="{% url 'assessments:verify' assessment.pk %}"
+            >
+                {% csrf_token %}
+
+                <label>Verification Notes (Optional)</label>
+
+                <textarea
+                    name="verification_notes"
+                    rows="3"
+                    class="form-control"
+                ></textarea>
+
+                <button type="submit" class="primary-button">
+                    Verify Assessment
+                </button>
+            </form>
+
+            <hr>
+
+            <form
+                method="POST"
+                action="{% url 'assessments:reject' assessment.pk %}"
+            >
+                {% csrf_token %}
+
+                <label>Reason for Rejection (Required)</label>
+
+                <textarea
+                    name="verification_notes"
+                    rows="3"
+                    required
+                    class="form-control"
+                ></textarea>
+
+                <button type="submit" class="danger-button">
+                    Reject Assessment
+                </button>
+            </form>
+
+        {% endif %}
+
+        {% if assessment.status == 'PENDING' or assessment.status == 'REJECTED' %}
+            <hr>
+
+            <a href="{% url 'assessments:update' assessment.pk %}" class="primary-button">
+                Edit Assessment
+            </a>
+        {% endif %}
+
+        <hr>
+
+        <a href="{% url 'assessments:list' %}" class="secondary-button">
+            Back to Assessments
+        </a>
+
+    </section>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Member Profile{% endblock %}
+
+{% block page_heading %}Member Profile{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <section class="management-card detail-card">
+
+        <header class="page-header">
+
+            <div>
+
+                <h1>
+                    {{ member.first_name }}
+                    {{ member.middle_name }}
+                    {{ member.last_name }}
+                    {{ member.suffix }}
+                </h1>
+
+                <p>MEM-{{ member.pk|stringformat:"05d" }}</p>
+
+            </div>
+
+            <a href="{% url 'members:update' member.pk %}" class="primary-button">
+                Edit Member
+            </a>
+
+        </header>
+
+
+        <h2>Personal Information</h2>
+
+        <p>First Name: {{ member.first_name }}</p>
+        <p>Middle Name: {{ member.middle_name|default:"—" }}</p>
+        <p>Last Name: {{ member.last_name }}</p>
+        <p>Contact: {{ member.contact_number|default:"—" }}</p>
+        <p>Email: {{ member.email|default:"—" }}</p>
+        <p>Address: {{ member.address|default:"—" }}</p>
+        <p>Status: {{ member.get_status_display }}</p>
+
+
+        <hr>
+
+        <h2>Active Property Assignments</h2>
+
+        <div class="table-wrapper">
+            <table class="member-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Property</th>
+                    <th scope="col">Relationship</th>
+                    <th scope="col">Primary Contact</th>
+                    <th scope="col">Start Date</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for assignment in active_assignments %}
+
+                    <tr>
+
+                        <td>
+                            Block {{ assignment.property.block_number }}
+                            - Lot {{ assignment.property.lot_number }}
+                        </td>
+
+                        <td>{{ assignment.get_relationship_display }}</td>
+
+                        <td>
+                            {{ assignment.is_primary_contact|yesno:"Yes,No" }}
+                        </td>
+
+                        <td>{{ assignment.start_date }}</td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="4">No active property assignments.</td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+            </table>
+        </div>
+
+
+        <hr>
+
+        <h2>Previous Assignments</h2>
+
+        <div class="table-wrapper">
+            <table class="member-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Property</th>
+                    <th scope="col">Relationship</th>
+                    <th scope="col">Start Date</th>
+                    <th scope="col">End Date</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for assignment in past_assignments %}
+
+                    <tr>
+
+                        <td>
+                            Block {{ assignment.property.block_number }}
+                            - Lot {{ assignment.property.lot_number }}
+                        </td>
+
+                        <td>{{ assignment.get_relationship_display }}</td>
+
+                        <td>{{ assignment.start_date }}</td>
+
+                        <td>{{ assignment.end_date }}</td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="4">No previous assignments.</td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+            </table>
+        </div>
+
+        <p>
+            <a href="{% url 'members:list' %}" class="secondary-button">Back to Members</a>
+        </p>
+
+    </section>
+
+</div>
+
+{% endblock %}
