@@ -148,16 +148,7 @@ Available provisional forms:
 The system supports blank PDF forms and completed PDF
 forms generated from existing records.
 
-## Automated Testing
-
-Run the following commands before committing changes:
 
 
-python manage.py check
-python manage.py makemigrations --check --dry-run
-python manage.py test
 
-
-The export milestone was validated with 53 passing
-automated tests on Python 3.12.
 
