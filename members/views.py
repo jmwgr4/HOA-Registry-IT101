@@ -19,6 +19,8 @@ def member_list(request):
         raise PermissionDenied
 
     query = request.GET.get('q', '').strip()
+    status = request.GET.get('status', '')
+    assigned = request.GET.get('assigned', '')
 
     # Retrieve members and their active property assignments
     members = Member.objects.prefetch_related(
@@ -48,6 +50,20 @@ def member_list(request):
 
         )
 
+    # Filter by member status
+    if status in dict(Member.STATUS_CHOICES):
+        members = members.filter(status=status)
+
+    # Filter by active property assignment
+    if assigned == 'assigned':
+        members = members.filter(
+            property_assignments__end_date__isnull=True
+        ).distinct()
+    elif assigned == 'unassigned':
+        members = members.exclude(
+            property_assignments__end_date__isnull=True
+        )
+
     # Pagination
     paginator = Paginator(members, 10)
 
@@ -59,9 +75,10 @@ def member_list(request):
         'members': page_obj,
         'page_obj': page_obj,
         'query': query,
-
+        'status': status,
+        'assigned': assigned,
+        'member_status_choices': Member.STATUS_CHOICES,
         'total_members': Member.objects.count(),
-
         'matching_members': paginator.count,
     }
 

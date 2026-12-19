@@ -22,6 +22,8 @@ def property_list(request):
 
     status = request.GET.get('status', '')
 
+    title_status = request.GET.get('title_status', '')
+
     properties = Property.objects.all()
 
     # Search block, lot, or address
@@ -40,6 +42,13 @@ def property_list(request):
             occupancy_status=status
         )
 
+    # Filter title status
+    if title_status in dict(Property.TITLE_STATUS_CHOICES):
+
+        properties = properties.filter(
+            title_status=title_status
+        )
+
     # Pagination
     paginator = Paginator(properties, 10)
 
@@ -52,6 +61,9 @@ def property_list(request):
         'page_obj': page_obj,
         'query': query,
         'status': status,
+        'title_status': title_status,
+        'occupancy_choices': Property.OCCUPANCY_CHOICES,
+        'title_status_choices': Property.TITLE_STATUS_CHOICES,
         'total_properties': Property.objects.count(),
         'matching_properties': paginator.count,
     }

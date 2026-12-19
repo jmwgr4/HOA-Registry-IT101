@@ -26,6 +26,7 @@ def payment_list(request):
 
     query = request.GET.get('q', '').strip()
     payment_status = request.GET.get('status', '')
+    payment_method = request.GET.get('method', '')
 
     payments = Payment.objects.select_related(
         'property',
@@ -47,6 +48,11 @@ def payment_list(request):
             status=payment_status
         )
 
+    if payment_method in dict(Payment.METHOD_CHOICES):
+        payments = payments.filter(
+            payment_method=payment_method
+        )
+
     paginator = Paginator(payments, 10)
 
     page_obj = paginator.get_page(
@@ -61,9 +67,11 @@ def payment_list(request):
             'page_obj': page_obj,
             'query': query,
             'status': payment_status,
+            'method': payment_method,
             'total_payments': Payment.objects.count(),
             'matching_payments': paginator.count,
             'payment_status_choices': Payment.STATUS_CHOICES,
+            'payment_method_choices': Payment.METHOD_CHOICES,
         },
     )
 

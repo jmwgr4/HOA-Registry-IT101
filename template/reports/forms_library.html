@@ -1,104 +1,123 @@
 {% extends "base.html" %}
 
 {% block title %}Forms Library{% endblock %}
+{% block page_heading %}Forms Library{% endblock %}
 
 {% block content %}
 
-<h1>Forms Library</h1>
+<div class="management-container">
 
-<p>
-    Download provisional HOA forms or generate printable copies
-    of existing system records.
-</p>
+    <header class="page-header">
+        <div>
+            <h1>Forms Library</h1>
+            <p>
+                Download provisional HOA forms or generate printable copies
+                of existing system records.
+            </p>
+        </div>
+    </header>
 
-<p>
-    <strong>Notice:</strong>
-    These documents are temporary templates and remain subject
-    to client validation and revision.
-</p>
+    <div class="notification warning">
+        <strong>Notice:</strong>
+        These documents are temporary templates and remain subject
+        to client validation and revision.
+    </div>
 
-<div class="table-wrapper">
-    <table class="member-table">
-        <thead>
-            <tr>
-                <th scope="col">Form</th>
-                <th scope="col">Description</th>
-                <th scope="col">Available Actions</th>
-            </tr>
-        </thead>
+    <section class="management-card">
 
-    <tbody>
+        <div class="table-wrapper">
+            <table class="member-table forms-library-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Form</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Available Actions</th>
+                    </tr>
+                </thead>
 
-        {% for form in forms %}
+            <tbody>
 
-        <tr>
+                {% for form in forms %}
 
-            <td>
-                <strong>{{ form.title }}</strong>
-            </td>
+                <tr>
 
-            <td>
-                {{ form.description }}
-            </td>
+                    <td>
+                        <strong>{{ form.title }}</strong>
+                    </td>
 
-            <td>
+                    <td>
+                        {{ form.description }}
+                    </td>
 
-                <p>
-                    <a href="{% url 'reports:blank_form_pdf' form.slug %}" class="primary-button">
-                        Download Blank PDF
-                    </a>
-                </p>
+                    <td>
 
-                <p>
-                    <a href="{{ form.online_path }}" class="secondary-button">
-                        Open Online Form / Module
-                    </a>
-                </p>
+                        <div class="form-library-actions">
+                            <div class="form-library-buttons">
+                                <a href="{% url 'reports:blank_form_pdf' form.slug %}" class="primary-button">
+                                    Download Blank PDF
+                                </a>
 
-                <form
-                    method="GET"
-                    action="{% url 'reports:completed_form_pdf' form.slug %}"
-                >
+                                <a href="{{ form.online_path }}" class="secondary-button">
+                                    Open Online Form / Module
+                                </a>
+                            </div>
 
-                    <label>
-                        Existing Record ID:
-                    </label>
+                            <form
+                                method="GET"
+                                action="{% url 'reports:completed_form_pdf' form.slug %}"
+                                class="completed-pdf-form"
+                            >
 
-                    <input
-                        type="number"
-                        name="record_id"
-                        min="1"
-                        required
-                    >
+                                <label for="record-id-{{ form.slug }}">
+                                    Existing Record ID:
+                                </label>
 
-                    <button type="submit" class="primary-button">
-                        Download Completed PDF
-                    </button>
+                                <div class="completed-pdf-controls">
+                                    <input
+                                        id="record-id-{{ form.slug }}"
+                                        type="number"
+                                        name="record_id"
+                                        min="1"
+                                        placeholder="ID"
+                                        class="form-control"
+                                        required
+                                    >
 
-                </form>
+                                    <button type="submit" class="primary-button">
+                                        Download Completed PDF
+                                    </button>
+                                </div>
 
-            </td>
+                            </form>
+                        </div>
 
-        </tr>
+                    </td>
 
-        {% empty %}
+                </tr>
 
-        <tr>
-            <td colspan="3">No forms are currently available.</td>
-        </tr>
+                {% empty %}
 
-        {% endfor %}
+                <tr>
+                    <td colspan="3" class="empty-message">No forms are currently available.</td>
+                </tr>
 
-    </tbody>
-    </table>
-</div>
-<div class="page-return">
-    <a href="{% url 'reports:index' %}" class="secondary-button">
-        &larr; Back to Reports
-    </a>
+                {% endfor %}
 
-    <a href="{% url 'dashboard' %}" class="secondary-button">
-        &larr; Back to Site
-    </a>
+            </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <div class="page-return">
+        <a href="{% url 'reports:index' %}" class="secondary-button">
+            &larr; Back to Reports
+        </a>
+
+        <a href="{% url 'dashboard' %}" class="secondary-button">
+            &larr; Back to Site
+        </a>
+    </div>
+
 </div>
 {% endblock %}

@@ -15,6 +15,14 @@
 
             {% csrf_token %}
 
+            {% if form.non_field_errors %}
+                <div class="error-message" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
             {% for field in form %}
 
                 <div class="form-group">
@@ -24,6 +32,10 @@
                     </label>
 
                     {{ field }}
+
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
 
                     {% for error in field.errors %}
                         <p class="field-error">{{ error }}</p>
