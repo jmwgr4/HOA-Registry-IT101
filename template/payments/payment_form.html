@@ -19,6 +19,14 @@
 
             {% csrf_token %}
 
+            {% if form.non_field_errors %}
+                <div class="error-message" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
             {% for field in form %}
 
                 <div class="form-group">
@@ -29,6 +37,10 @@
 
                     {{ field }}
 
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
+
                     {% for error in field.errors %}
                         <p class="field-error">{{ error }}</p>
                     {% endfor %}
@@ -37,13 +49,15 @@
 
             {% endfor %}
 
-            <button type="submit" class="primary-button">
-                {{ button_text }}
-            </button>
+            <div class="form-actions">
+                <button type="submit" class="primary-button">
+                    {{ button_text }}
+                </button>
 
-            <a href="{% url 'payments:list' %}" class="secondary-button">
-                Cancel
-            </a>
+                <a href="{% url 'payments:list' %}" class="secondary-button">
+                    Cancel
+                </a>
+            </div>
 
         </form>
 

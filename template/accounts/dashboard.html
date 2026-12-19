@@ -51,6 +51,16 @@
         <p>Retrieve payment receipts.</p>
     </a>
 
+    <a href="{% url 'reports:index' %}" class="dashboard-card">
+        <h3>Reports &amp; Exports</h3>
+        <p>Print or download PDF and Excel reports.</p>
+    </a>
+
+    <a href="{% url 'reports:forms_library' %}" class="dashboard-card">
+        <h3>Forms Library</h3>
+        <p>Download blank or completed HOA PDF forms.</p>
+    </a>
+
 </section>
 
 {% endblock %}

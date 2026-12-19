@@ -21,7 +21,7 @@
             {% csrf_token %}
 
             {% if form.non_field_errors %}
-                <div class="field-error">
+                <div class="error-message" role="alert">
                     {% for error in form.non_field_errors %}
                         <p>{{ error }}</p>
                     {% endfor %}
@@ -50,13 +50,15 @@
 
             {% endfor %}
 
-            <button type="submit" class="primary-button">
-                {{ button_text|default:"Submit for Verification" }}
-            </button>
+            <div class="form-actions">
+                <button type="submit" class="primary-button">
+                    {{ button_text|default:"Submit for Verification" }}
+                </button>
 
-            <a href="{% url 'assessments:list' %}" class="secondary-button">
-                Cancel
-            </a>
+                <a href="{% url 'assessments:list' %}" class="secondary-button">
+                    Cancel
+                </a>
+            </div>
 
         </form>
 

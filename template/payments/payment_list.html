@@ -11,7 +11,13 @@
 
         <div>
             <h1>Payment Records</h1>
-            <p>Total Payments: {{ total_payments }}</p>
+            <p>
+                {% if query or status or method %}
+                    Showing {{ matching_payments }} of {{ total_payments }} payments
+                {% else %}
+                    Total Payments: {{ total_payments }}
+                {% endif %}
+            </p>
         </div>
 
         <a href="{% url 'payments:create' %}" class="primary-button">
@@ -32,7 +38,22 @@
                 placeholder="Search payer or reference..."
             >
 
-            <select name="status" class="form-control">
+            <select name="method" class="form-control" aria-label="Filter by payment method">
+
+                <option value="">All Methods</option>
+
+                {% for value, label in payment_method_choices %}
+
+                    <option value="{{ value }}"
+                        {% if method == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+            <select name="status" class="form-control" aria-label="Filter by payment status">
 
                 <option value="">All Statuses</option>
 
@@ -47,7 +68,11 @@
 
             </select>
 
-            <button class="secondary-button">Search</button>
+            <button type="submit" class="secondary-button">Search</button>
+
+            {% if query or status or method %}
+                <a href="{% url 'payments:list' %}" class="secondary-button">Clear</a>
+            {% endif %}
 
         </form>
 
@@ -110,7 +135,7 @@
                     {% empty %}
 
                         <tr>
-                            <td colspan="8">No payment records found.</td>
+                            <td colspan="8" class="empty-message">No payment records found.</td>
                         </tr>
 
                     {% endfor %}
@@ -126,15 +151,15 @@
         <nav class="pagination" aria-label="Payment pages">
 
             {% if page_obj.has_previous %}
-                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&method={{ method|urlencode }}&page={{ page_obj.previous_page_number }}">
                     Previous
                 </a>
             {% endif %}
 
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
 
             {% if page_obj.has_next %}
-                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&method={{ method|urlencode }}&page={{ page_obj.next_page_number }}">
                     Next
                 </a>
             {% endif %}

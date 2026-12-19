@@ -91,20 +91,26 @@
             <form
                 method="POST"
                 action="{% url 'assessments:verify' assessment.pk %}"
+                class="review-form"
             >
                 {% csrf_token %}
 
-                <label>Verification Notes (Optional)</label>
+                <div class="form-group">
+                    <label for="verify-notes">Verification Notes (Optional)</label>
 
-                <textarea
-                    name="verification_notes"
-                    rows="3"
-                    class="form-control"
-                ></textarea>
+                    <textarea
+                        id="verify-notes"
+                        name="verification_notes"
+                        rows="3"
+                        class="form-control"
+                    ></textarea>
+                </div>
 
-                <button type="submit" class="primary-button">
-                    Verify Assessment
-                </button>
+                <div class="form-actions">
+                    <button type="submit" class="primary-button">
+                        Verify Assessment
+                    </button>
+                </div>
             </form>
 
             <hr>
@@ -112,21 +118,27 @@
             <form
                 method="POST"
                 action="{% url 'assessments:reject' assessment.pk %}"
+                class="review-form"
             >
                 {% csrf_token %}
 
-                <label>Reason for Rejection (Required)</label>
+                <div class="form-group">
+                    <label for="reject-notes">Reason for Rejection (Required)</label>
 
-                <textarea
-                    name="verification_notes"
-                    rows="3"
-                    required
-                    class="form-control"
-                ></textarea>
+                    <textarea
+                        id="reject-notes"
+                        name="verification_notes"
+                        rows="3"
+                        required
+                        class="form-control"
+                    ></textarea>
+                </div>
 
-                <button type="submit" class="danger-button">
-                    Reject Assessment
-                </button>
+                <div class="form-actions">
+                    <button type="submit" class="danger-button">
+                        Reject Assessment
+                    </button>
+                </div>
             </form>
 
         {% endif %}
