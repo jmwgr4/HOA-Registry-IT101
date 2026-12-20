@@ -1,6 +1,6 @@
 # HOA Management System
 
-A web-based Homeowners Association (HOA) Management System developed using Django for **IT-101 / IS108 – Human-Computer Interaction (Final Project, S.Y. 2025–2026)** at Caraga State University – College of Computing and Information Sciences.
+A web-based Homeowners Association (HOA) Management System developed using Django for **IT-101 - Final Project** 
 
 The system replaces fragmented manual recordkeeping with one centralized, rule-enforced web portal for authorized HOA officers—managing homeowner records, property assignments, assessments, cash payments, internal receipts, append-only financial ledger entries, and printable/PDF/Excel administrative reports across both desktop and mobile devices.
 
@@ -212,14 +212,11 @@ python manage.py test
 
 ## Group Members and Contributions
 
-*(Update with your group's complete names and specific roles before final submission.)*
-
 | Name | Role / Contributions |
 |---|---|
-| **[Member 1 Name]** | Backend Architecture, Django Models, Financial Ledger, Assessment/Payment Services & Reports |
-| **[Member 2 Name]** | Frontend UI/UX Design, Responsive Mobile Navigation, Search-Bar Filters & HCI Compliance |
-| **[Member 3 Name]** | Testing, Export QA Validation, Documentation, Video Presentation & Transcription |
-| **[Member 4 Name]** | Requirements Analysis, Wireframing, System Demonstration & Deployment Preparation |
+| **Pres Fael Espelita** | **Front End** — UI/UX design, responsive desktop & mobile navigation drawer, search-bar filters, forms/tables styling, and HCI compliance |
+| **Stargie Oranda** | **Back End** — Django backend architecture, models, financial ledger, assessment/payment workflows, and REST APIs |
+| **Jun Mc Win Rollorata** | **Documentation and Back End** — Backend services/exports, project documentation, QA/acceptance guides, and deployment preparation |
 
 ---
 
