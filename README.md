@@ -1,6 +1,6 @@
 # HOA Management System
 
-A web-based Homeowners Association (HOA) Management System developed using Django for **IT-101 - Final Project** 
+A web-based Homeowners Association (HOA) Management System developed using Django for **IT101 – Final Project**.
 
 The system replaces fragmented manual recordkeeping with one centralized, rule-enforced web portal for authorized HOA officers—managing homeowner records, property assignments, assessments, cash payments, internal receipts, append-only financial ledger entries, and printable/PDF/Excel administrative reports across both desktop and mobile devices.
 
@@ -31,7 +31,7 @@ The system replaces fragmented manual recordkeeping with one centralized, rule-e
 - **Financial Ledger & Reporting:** Append-only financial ledger, President-only versioned verification APIs, 6 Print/PDF/Excel reports, and a 5-form PDF Forms Library.
 - **Mobile-Friendly & HCI-Driven Interface:**
   - Compact sticky mobile header with an accessible slide-in **☰ Menu** drawer displaying full icons and text labels (closes on backdrop tap, `×`, or `Escape`).
-  - Fitts's Law touch ergonomics (`44px+` minimum tap targets, full-width stacked buttons on narrow screens, `16px` mobile inputs to prevent iOS auto-zoom).
+  - Ergonomic touch-friendly controls (easy-to-tap buttons, full-width stacked actions on narrow screens, and comfortable mobile form inputs).
   - Color-coded status badges, prominent form validation alerts (field-level and non-field policy errors), mobile card layout for Forms Library, and viewport-aware scrollable print reports.
   - Page-specific browser tab icons.
 
@@ -46,7 +46,7 @@ The system replaces fragmented manual recordkeeping with one centralized, rule-e
 | **Constraints & Error Prevention** | Dropdown selectors, date pickers, category-locked assessment rates, titled-property checks, and registration-fee-before-dues enforcement. |
 | **Error Recovery & User Control** | Clear field-level and non-field validation alerts explaining how to fix issues, editable/resubmittable rejected assessments, Clear buttons, and Cancel/Back navigation. |
 | **Consistency & Standards** | Uniform headers, card layouts, Primary/Secondary/Danger buttons, and pagination across all management modules. |
-| **Fitts's Law & Motor Control** | `44px+` minimum touch targets on mobile, edge-anchored navigation drawer, full-width stacked action buttons, and `16px` mobile form inputs. |
+| **Ergonomics & Touch Usability** | Large, easy-to-tap buttons, accessible mobile navigation drawer, full-width stacked actions, and comfortable mobile form inputs. |
 | **Accessibility & Aesthetic Minimalism** | Semantic HTML, `aria-label` / `aria-expanded` / `role="alert"` attributes, `Escape`-key drawer close, clean high-contrast cards, and uncluttered workflows. |
 
 ---
@@ -63,7 +63,7 @@ The system replaces fragmented manual recordkeeping with one centralized, rule-e
 | Static Files & Hosting | WhiteNoise 6.12.0, Vercel (`vercel.json`) |
 | PDF Generation | ReportLab 4.4.10 |
 | Excel Generation | XlsxWriter 3.3.5 |
-| Export QA & Testing | Django Test Runner (53 automated tests), `openpyxl`, `pypdf` |
+| Export QA & Testing | Django Test Runner, `openpyxl`, `pypdf` |
 | Version Control | Git and GitHub |
 
 ---
