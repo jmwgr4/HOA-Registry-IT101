@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Property Management{% endblock %}
+{% block page_heading %}Property Management{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <header class="page-header">
+
+        <div>
+            <h1>Registered Properties</h1>
+            <p>
+                {% if query or status or title_status %}
+                    Showing {{ matching_properties }} of {{ total_properties }} properties
+                {% else %}
+                    Total Properties: {{ total_properties }}
+                {% endif %}
+            </p>
+        </div>
+
+        {% if hoa_permissions.properties.add_property %}
+        <a href="{% url 'properties:create' %}" class="primary-button">+ Register Property</a>
+        {% endif %}
+
+    </header>
+
+
+    <section class="management-card">
+
+        <form method="GET" class="search-form">
+
+            <input
+                type="text"
+                name="q"
+                value="{{ query }}"
+                placeholder="Search block or lot..."
+            >
+
+            <select name="status" class="form-control" aria-label="Filter by occupancy status">
+
+                <option value="">All Occupancy Statuses</option>
+
+                {% for value, label in occupancy_choices %}
+                    <option value="{{ value }}" {% if status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <select name="title_status" class="form-control" aria-label="Filter by title status">
+
+                <option value="">All Title Statuses</option>
+
+                {% for value, label in title_status_choices %}
+                    <option value="{{ value }}" {% if title_status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <button type="submit" class="secondary-button">Search</button>
+
+            {% if query or status or title_status %}
+                <a href="{% url 'properties:list' %}" class="secondary-button">Clear</a>
+            {% endif %}
+
+        </form>
+
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Property ID</th>
+                        <th scope="col">Block</th>
+                        <th scope="col">Lot</th>
+                        <th scope="col">Occupancy</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for property in properties %}
+
+                        <tr>
+
+                            <td>PROP-{{ property.pk|stringformat:"05d" }}</td>
+
+                            <td>{{ property.block_number }}</td>
+
+                            <td>{{ property.lot_number }}</td>
+
+                            <td>
+                                <span class="status-badge {{ property.occupancy_status|lower }}">
+                                    {{ property.get_occupancy_status_display }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <a href="{% url 'properties:detail' property.pk %}">
+                                    View Details
+                                </a>
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="5" class="empty-message">No properties found.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="pagination" aria-label="Property pages">
+
+            {% if page_obj.has_previous %}
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&title_status={{ title_status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+            {% endif %}
+
+            <span>
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&title_status={{ title_status|urlencode }}&page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+            {% endif %}
+
+        </nav>
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

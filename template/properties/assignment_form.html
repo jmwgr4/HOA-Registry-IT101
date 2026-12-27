@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Assign Member{% endblock %}
+{% block page_heading %}Property Assignment{% endblock %}
+
+{% block content %}
+
+<div class="form-container">
+
+    <section class="management-card">
+
+        <h1>Assign Member to Property</h1>
+
+        <p>
+            Block {{ property.block_number }}
+            - Lot {{ property.lot_number }}
+        </p>
+
+        <form method="POST">
+
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="error-message" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+
+                <div class="form-group">
+
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
+
+                    {% for error in field.errors %}
+                        <p class="field-error">{{ error }}</p>
+                    {% endfor %}
+
+                </div>
+
+            {% endfor %}
+
+            <div class="form-actions">
+                <button type="submit" class="primary-button">
+                    Assign Member
+                </button>
+
+                {% if hoa_permissions.properties.view_property %}
+                <a href="{% url 'properties:detail' property.pk %}" class="secondary-button">
+                    Cancel
+                </a>
+                {% else %}
+                <a href="{% url 'dashboard' %}" class="secondary-button">Cancel</a>
+                {% endif %}
+            </div>
+
+        </form>
+
+    </section>
+
+</div>
+
+{% endblock %}

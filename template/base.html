@@ -1,0 +1,331 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}HOA Management System{% endblock %}</title>
+    <!-- PAGE FAVICON -->
+
+    {% if request.resolver_match.app_name == 'members' %}
+        {% include "partials/favicon.html" with icon="👥" %}
+
+    {% elif request.resolver_match.app_name == 'properties' %}
+        {% include "partials/favicon.html" with icon="🏘️" %}
+
+    {% elif request.resolver_match.app_name == 'assessments' %}
+        {% include "partials/favicon.html" with icon="📋" %}
+
+    {% elif request.resolver_match.app_name == 'payments' %}
+        {% include "partials/favicon.html" with icon="💵" %}
+
+    {% elif request.resolver_match.app_name == 'receipts' %}
+        {% include "partials/favicon.html" with icon="🧾" %}
+
+    {% elif request.resolver_match.url_name == 'forms_library' %}
+        {% include "partials/favicon.html" with icon="📁" %}
+
+    {% elif request.resolver_match.app_name == 'reports' %}
+        {% include "partials/favicon.html" with icon="📊" %}
+
+    {% else %}
+        {% include "partials/favicon.html" with icon="🏠" %}
+
+    {% endif %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=14">
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+
+{% if request.user.is_authenticated and request.user.is_staff %}
+
+    <div class="app-shell">
+
+        <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
+
+            <div class="sidebar-brand">
+                <img
+                    src="{% static 'image/logo.jpg' %}"
+                    alt="Pinamanculan Subdivision Homeowners Association"
+                    class="sidebar-logo"
+                >
+                <div class="sidebar-brand-copy">
+                    <h2>HOA System</h2>
+                    <span>Management Portal</span>
+                </div>
+                <button
+                    type="button"
+                    class="sidebar-close"
+                    id="sidebar-close"
+                    aria-label="Close navigation menu"
+                >&times;</button>
+            </div>
+
+            <nav class="sidebar-navigation">
+
+                <p class="nav-heading">MAIN MENU</p>
+
+                <a href="{% url 'dashboard' %}"
+                    title="Dashboard"
+                    aria-label="Dashboard"
+                    class="dashboard-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+
+                    <span class="nav-icon" aria-hidden="true">🏠</span>
+                    <span class="nav-label">Dashboard</span>
+                </a>
+
+                <p class="nav-heading">MANAGEMENT</p>
+
+                {% if hoa_permissions.members.view_member or hoa_permissions.members.add_member %}
+                {% if hoa_permissions.members.view_member %}
+                <a href="{% url 'members:list' %}"
+                title="Members"
+                aria-label="Members"
+                class="{% if request.resolver_match.app_name == 'members' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">👥</span>
+                    <span class="nav-label">Members</span>
+                </a>
+                {% else %}
+                <a href="{% url 'members:create' %}" title="Add Member" aria-label="Add Member">
+                    <span class="nav-icon" aria-hidden="true">👥</span>
+                    <span class="nav-label">Add Member</span>
+                </a>
+                {% endif %}
+                {% endif %}
+
+                {% if hoa_permissions.properties.view_property or hoa_permissions.properties.add_property %}
+                {% if hoa_permissions.properties.view_property %}
+                <a href="{% url 'properties:list' %}"
+                title="Properties"
+                aria-label="Properties"
+                class="{% if request.resolver_match.app_name == 'properties' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">🏘️</span>
+                    <span class="nav-label">Properties</span>
+                </a>
+                {% else %}
+                <a href="{% url 'properties:create' %}" title="Add Lot" aria-label="Add Lot">
+                    <span class="nav-icon" aria-hidden="true">🏘️</span>
+                    <span class="nav-label">Add Lot</span>
+                </a>
+                {% endif %}
+                {% endif %}
+
+                {% if hoa_permissions.assessments.view_assessment %}
+                <a href="{% url 'assessments:list' %}"
+                title="Assessments"
+                aria-label="Assessments"
+                class="{% if request.resolver_match.app_name == 'assessments' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">📋</span>
+                    <span class="nav-label">Assessments</span>
+                </a>
+                {% endif %}
+
+                {% if hoa_permissions.payments.view_payment %}
+                <a href="{% url 'payments:list' %}"
+                title="Payments"
+                aria-label="Payments"
+                class="{% if request.resolver_match.app_name == 'payments' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">💵</span>
+                    <span class="nav-label">Payments</span>
+                </a>
+                {% endif %}
+
+                {% if hoa_permissions.receipts.view_receipt %}
+                <a href="{% url 'receipts:list' %}"
+                title="Receipts"
+                aria-label="Receipts"
+                class="{% if request.resolver_match.app_name == 'receipts' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">🧾</span>
+                    <span class="nav-label">Receipts</span>
+                </a>
+                {% endif %}
+
+                {% if hoa_permissions.reports.view_reports %}
+                <p class="nav-heading">REPORTING</p>
+                <a href="{% url 'reports:index' %}"
+                title="Reports"
+                aria-label="Reports"
+                class="{% if request.resolver_match.app_name == 'reports' and request.resolver_match.url_name != 'forms_library' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">📊</span>
+                    <span class="nav-label">Reports</span>
+                </a>
+                <a href="{% url 'reports:forms_library' %}"
+                title="Forms Library"
+                aria-label="Forms Library"
+                class="{% if request.resolver_match.url_name == 'forms_library' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">📁</span>
+                    <span class="nav-label">Forms Library</span>
+                </a>
+                {% endif %}
+
+                {% if hoa_permissions.accounts.manage_officers %}
+                <p class="nav-heading">SYSTEM</p>
+                <a href="{% url 'admin:index' %}"
+                title="Administration"
+                aria-label="Administration">
+                    <span class="nav-icon" aria-hidden="true">⚙️</span>
+                    <span class="nav-label">Administration</span>
+                </a>
+                {% endif %}
+
+            </nav>
+
+            <div class="sidebar-footer">
+
+                <p>
+                    {{ request.user.get_full_name|default:request.user.username }}
+                </p>
+                <small>{{ request.user.get_role_display }}</small>
+
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">Logout</button>
+                </form>
+
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <div class="app-main">
+
+            <header class="topbar">
+
+                <div class="topbar-left">
+                    <button
+                        type="button"
+                        class="menu-toggle"
+                        id="menu-toggle"
+                        aria-label="Open navigation menu"
+                        aria-controls="app-sidebar"
+                        aria-expanded="false"
+                    >
+                        <span aria-hidden="true">&#9776;</span>
+                        <span class="menu-toggle-label">Menu</span>
+                    </button>
+
+                    <h3>
+                        {% block page_heading %}
+                            HOA Management System
+                        {% endblock %}
+                    </h3>
+                </div>
+
+                <span class="topbar-user">
+                    {{ request.user.username }}
+                </span>
+
+            </header>
+
+            <main class="page-content">
+
+{% else %}
+
+    <!-- LOGIN / UNAUTHENTICATED LAYOUT -->
+    <main class="auth-layout">
+
+{% endif %}
+
+
+    <!-- SYSTEM MESSAGES -->
+    {% if messages %}
+
+        {% for message in messages %}
+
+            <div class="notification {{ message.tags }}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" aria-live="polite">
+                {{ message }}
+            </div>
+
+        {% endfor %}
+
+    {% endif %}
+
+
+    <!-- PAGE CONTENT -->
+    {% block content %}
+    {% endblock %}
+
+
+{% if request.user.is_authenticated and request.user.is_staff %}
+
+            </main>
+
+            <footer class="app-footer">
+                HOA Management System Prototype
+            </footer>
+
+        </div>
+
+    </div>
+
+{% else %}
+
+    </main>
+
+{% endif %}
+
+
+{% if request.user.is_authenticated and request.user.is_staff %}
+<script>
+(function () {
+    var toggle = document.getElementById('menu-toggle');
+    var sidebar = document.getElementById('app-sidebar');
+    var closeBtn = document.getElementById('sidebar-close');
+    var backdrop = document.getElementById('sidebar-backdrop');
+    if (toggle && sidebar && backdrop) {
+        function setOpen(open) {
+            sidebar.classList.toggle('is-open', open);
+            backdrop.hidden = !open;
+            backdrop.classList.toggle('is-visible', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            document.body.classList.toggle('nav-open', open);
+        }
+
+        toggle.addEventListener('click', function () {
+            setOpen(!sidebar.classList.contains('is-open'));
+        });
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function () { setOpen(false); });
+        }
+
+        backdrop.addEventListener('click', function () { setOpen(false); });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+                setOpen(false);
+                toggle.focus();
+            }
+        });
+
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 768 && sidebar.classList.contains('is-open')) {
+                setOpen(false);
+            }
+        });
+    }
+
+    document.querySelectorAll('.search-form select').forEach(function (select) {
+        select.addEventListener('change', function () {
+            if (select.form) {
+                select.form.submit();
+            }
+        });
+    });
+})();
+</script>
+{% endif %}
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

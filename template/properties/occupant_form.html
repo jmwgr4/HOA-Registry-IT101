@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <section class="management-card">
+        <h1>{{ page_title }}</h1>
+        <p>
+            Block {{ property.block_number }} - Lot {{ property.lot_number }}
+            {% if occupant %} · {{ occupant }}{% endif %}
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="error-message" role="alert">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+
+            <div class="form-actions">
+                <button type="submit" class="primary-button">{{ button_text }}</button>
+                <a href="{% url 'properties:detail' property.pk %}" class="secondary-button">Cancel</a>
+            </div>
+        </form>
+
+        {% if occupant and not occupant.end_date %}
+            <hr>
+            <h2>Remove from Household</h2>
+            <p>This ends the current household record but preserves its history.</p>
+            <form method="POST" action="{% url 'properties:occupant_remove' occupant.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="secondary-button"
+                    onclick="return confirm('Remove this person from the current household? The historical record will be preserved.');">
+                    Remove from Household
+                </button>
+            </form>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

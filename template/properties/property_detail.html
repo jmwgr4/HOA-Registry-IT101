@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}Property Profile{% endblock %}
+{% block page_heading %}Property Profile{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <section class="management-card detail-card">
+
+        <header class="page-header">
+
+            <div>
+                <h1>
+                    Block {{ property.block_number }}
+                    - Lot {{ property.lot_number }}
+                </h1>
+
+            </div>
+
+            {% if hoa_permissions.properties.change_property %}
+            <a href="{% url 'properties:update' property.pk %}" class="primary-button">Edit Property</a>
+            {% endif %}
+
+        </header>
+
+        <p>Occupancy: {{ property.get_occupancy_status_display }}</p>
+        <p>Title Status: {{ property.get_title_status_display }}</p>
+        <p>Date First Occupied: {{ property.date_first_occupied|default:'Not recorded' }}</p>
+        <p>Date Constructed: {{ property.date_constructed|default:'Not recorded' }}</p>
+        <p>Awardee / Owner:
+            {% if current_awardee_assignment %}
+                {{ current_awardee_assignment.member }}
+                (since {{ current_awardee_assignment.start_date }})
+            {% else %}
+                No current awardee recorded
+            {% endif %}
+        </p>
+        <p>Notes: {{ property.notes|default:"None" }}</p>
+
+        <hr>
+
+        <div class="page-header">
+
+            <h2>Current Members</h2>
+
+            {% if hoa_permissions.properties.assign_lot %}
+            <a href="{% url 'properties:assign' property.pk %}" class="primary-button">+ Assign Member</a>
+            {% endif %}
+
+        </div>
+
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Member</th>
+                        <th scope="col">Relationship</th>
+                        <th scope="col">Primary Contact</th>
+                        <th scope="col">Start Date</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for assignment in current_assignments %}
+
+                        <tr>
+
+                            <td>
+                                {{ assignment.member.first_name }}
+                                {{ assignment.member.last_name }}
+                            </td>
+
+                            <td>
+                                {{ assignment.get_relationship_display }}
+                            </td>
+
+                            <td>
+                                {{ assignment.is_primary_contact|yesno:"Yes,No" }}
+                            </td>
+
+                            <td>{{ assignment.start_date }}</td>
+
+                            <td>
+
+                                {% if hoa_permissions.properties.end_lot_assignment %}
+                                <form
+                                    method="POST"
+                                    action="{% url 'properties:end_assignment' assignment.pk %}"
+                                >
+
+                                    {% csrf_token %}
+
+                                    <button type="submit" class="secondary-button">
+                                        End Assignment
+                                    </button>
+
+                                </form>
+                                {% else %}—{% endif %}
+
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="5">No members assigned.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <hr>
+
+        <div class="page-header">
+            <div>
+                <h2>Current Household Members</h2>
+                {% if current_awardee_assignment %}
+                    <p>Household of {{ current_awardee_assignment.member }}</p>
+                {% else %}
+                    <p>No active awardee is assigned to this property.</p>
+                {% endif %}
+            </div>
+            {% if hoa_permissions.properties.manage_occupants and current_awardee_assignment %}
+                <a href="{% url 'properties:occupant_add' property.pk %}" class="primary-button">+ Add Household Member</a>
+            {% endif %}
+        </div>
+
+        <div class="table-wrapper">
+            <table class="member-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Relationship</th>
+                        <th scope="col">Household Member</th>
+                        <th scope="col">Current Heir</th>
+                        <th scope="col">Can Pay Dues</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for occupant in current_occupants %}
+                        <tr>
+                            <td>{{ occupant.first_name }} {{ occupant.middle_name }} {{ occupant.last_name }} {{ occupant.suffix }}</td>
+                            <td>{{ occupant.relationship_to_awardee|default:occupant.classification|default:'—' }}</td>
+                            <td>{{ occupant.is_family_member|yesno:'Yes,No' }}</td>
+                            <td>
+                                {% if occupant.is_current_heir %}
+                                    <span class="status-badge active">Current Heir</span>
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>{{ occupant.can_pay_dues|yesno:'Yes,No' }}</td>
+                            <td>
+                                {% if hoa_permissions.properties.manage_occupants %}
+                                    <a href="{% url 'properties:occupant_edit' occupant.pk %}" class="secondary-button">Edit</a>
+                                    <form method="POST" action="{% url 'properties:occupant_remove' occupant.pk %}" style="display:inline;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="secondary-button" onclick="return confirm('Remove this person from the current household? The historical record will be preserved.');">Remove</button>
+                                    </form>
+                                {% else %}—{% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6">No current household members recorded.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if future_occupants %}
+            <h3>Scheduled Household Records</h3>
+            <div class="table-wrapper">
+                <table class="member-table">
+                    <thead><tr><th>Name</th><th>Assigned Awardee</th><th>Relationship</th><th>Start Date</th></tr></thead>
+                    <tbody>
+                        {% for occupant in future_occupants %}
+                            <tr>
+                                <td>{{ occupant }}</td>
+                                <td>{{ occupant.assignment.member }}</td>
+                                <td>{{ occupant.relationship_to_awardee|default:'—' }}</td>
+                                <td>{{ occupant.start_date }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        {% if past_occupants %}
+            <h3>Previous Household Records</h3>
+            <div class="table-wrapper">
+                <table class="member-table">
+                    <thead><tr><th>Name</th><th>Previous Awardee</th><th>Relationship</th><th>Start</th><th>End</th></tr></thead>
+                    <tbody>
+                        {% for occupant in past_occupants %}
+                            <tr>
+                                <td>{{ occupant }}</td>
+                                <td>{{ occupant.assignment.member }}</td>
+                                <td>{{ occupant.relationship_to_awardee|default:'—' }}</td>
+                                <td>{{ occupant.start_date }}</td>
+                                <td>{{ occupant.end_date }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        {% if future_assignments %}
+            <h3>Scheduled Assignments</h3>
+            <div class="table-wrapper">
+                <table class="member-table">
+                    <thead><tr><th>Member</th><th>Relationship</th><th>Effective Date</th></tr></thead>
+                    <tbody>
+                        {% for assignment in future_assignments %}
+                            <tr>
+                                <td>{{ assignment.member }}</td>
+                                <td>{{ assignment.get_relationship_display }}</td>
+                                <td>{{ assignment.start_date }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        <hr>
+
+        <h2>Previous Assignments</h2>
+
+        <div class="table-wrapper">
+            <table class="member-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Relationship</th>
+                    <th scope="col">Start Date</th>
+                    <th scope="col">End Date</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for assignment in past_assignments %}
+
+                    <tr>
+
+                        <td>
+                            {{ assignment.member.first_name }}
+                            {{ assignment.member.last_name }}
+                        </td>
+
+                        <td>{{ assignment.get_relationship_display }}</td>
+
+                        <td>{{ assignment.start_date }}</td>
+
+                        <td>{{ assignment.end_date }}</td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="4">No previous assignments.</td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+            </table>
+        </div>
+
+        <div class="page-return">
+            <a href="{% url 'properties:list' %}" class="secondary-button">
+                Back to Properties
+            </a>
+        </div>
+
+    </section>
+
+</div>
+
+{% endblock %}

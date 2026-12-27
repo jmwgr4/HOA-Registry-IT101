@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}{{ report.title }} | HOA Management System{% endblock %}
+{% block page_heading %}{{ report.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        @page {
+            size: legal landscape;
+            margin: 10mm;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="management-container">
+
+    <header class="page-header">
+
+        <div>
+            <h1>{{ report.title }}</h1>
+            <p>Internal HOA administrative report. Financial amounts in PHP.</p>
+            <p class="report-meta">{{ report.period_label }}</p>
+        </div>
+
+        <div class="report-toolbar no-print">
+            <button type="button" class="primary-button" onclick="window.print()">
+                Print
+            </button>
+
+            <a
+                href="{% url 'reports:additional_report_pdf' report.report_type %}?{{ request.GET.urlencode }}"
+                class="secondary-button"
+            >
+                Download PDF
+            </a>
+
+            <a
+                href="{% url 'reports:additional_report_excel' report.report_type %}?{{ request.GET.urlencode }}"
+                class="secondary-button"
+            >
+                Download Excel
+            </a>
+        </div>
+
+    </header>
+
+    {% if report.notice %}
+        <div class="notification warning">
+            <strong>Notice:</strong> {{ report.notice }}
+        </div>
+    {% endif %}
+
+    {% if report.data_quality_notes %}
+        <div class="notification warning" role="status">
+            <strong>Data-linkage checks:</strong>
+            <ul>
+                {% for note in report.data_quality_notes %}
+                    <li>{{ note }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <section class="management-card">
+
+        {% if report.date_filter %}
+        <form method="GET" class="search-form no-print">
+
+            <div class="form-group">
+                <label for="report-start-date">{{ report.date_filter_label }} from</label>
+                <input
+                    id="report-start-date"
+                    type="date"
+                    name="start_date"
+                    class="form-control"
+                    {% if report.report_type == "financial-ledger" %}required{% endif %}
+                    value="{{ request.GET.start_date }}"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="report-end-date">To</label>
+                <input
+                    id="report-end-date"
+                    type="date"
+                    name="end_date"
+                    class="form-control"
+                    {% if report.report_type == "financial-ledger" %}required{% endif %}
+                    value="{{ request.GET.end_date }}"
+                >
+            </div>
+
+            <button type="submit" class="primary-button">
+                Apply Filter
+            </button>
+
+            {% if request.GET.start_date or request.GET.end_date %}
+                {% if report.report_type != "financial-ledger" %}
+                <a
+                    href="{% url 'reports:additional_report_print' report.report_type %}"
+                    class="secondary-button"
+                >
+                    Clear
+                </a>
+                {% endif %}
+            {% endif %}
+
+        </form>
+        {% endif %}
+
+        {% if report.summary %}
+        <div class="report-summary-grid">
+            {% for item in report.summary %}
+                <div class="report-summary-item">
+                    <span class="report-summary-label">{{ item.label }}</span>
+                    <strong class="report-summary-value">
+                        {% if "PHP" in item.label %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}
+                    </strong>
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="table-wrapper">
+            <table class="member-table report-table">
+
+                <thead>
+                    <tr>
+                        {% for column in report.columns %}
+                            <th scope="col">{{ column.label }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in report.rows %}
+
+                        <tr>
+                            {% for cell in row.cells %}
+                                <td>
+                                    {% if cell == "PENDING" or cell == "VERIFIED" or cell == "REJECTED" or cell == "CANCELLED" or cell == "VOID" or cell == "CONFIRMED" or cell == "ISSUED" or cell == "OCCUPIED" or cell == "VACANT" or cell == "ACTIVE" or cell == "INACTIVE" %}
+                                        <span class="status-badge {{ cell|lower }}">{{ cell }}</span>
+                                    {% else %}
+                                        {{ cell|default_if_none:"" }}
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="{{ report.columns|length }}" class="empty-message">
+                                No records found.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+        </div>
+
+    </section>
+
+    <div class="page-return no-print">
+        <a href="{% url 'reports:index' %}" class="secondary-button">
+            &larr; Back to Reports
+        </a>
+
+        <a href="{% url 'dashboard' %}" class="secondary-button">
+            &larr; Back to Site
+        </a>
+    </div>
+
+</div>
+
+{% endblock %}
