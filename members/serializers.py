@@ -20,7 +20,6 @@ class MemberSerializer(serializers.ModelSerializer):
             'contact_number',
             'email',
 
-            'address',
             'address_purok',
             'address_barangay',
             'address_city',

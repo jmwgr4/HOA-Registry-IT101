@@ -184,7 +184,7 @@ def get_completed_record_sections(form_type, obj):
                 ('Property ID', obj.pk),
                 ('Block Number', obj.block_number),
                 ('Lot Number', obj.lot_number),
-                ('Address', obj.address),
+                ('Address', obj.formatted_address),
                 ('Occupancy Status', obj.occupancy_status),
                 ('Notes', obj.notes),
             ])

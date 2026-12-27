@@ -38,9 +38,18 @@ class MembershipAssignmentViewSet(
     }
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
 
-    search_fields = ['block_number','lot_number', 'address',
-        'address_house_number', 'address_street', 'address_purok',
-        'address_barangay', 'address_city', 'address_postal_code',]
+    search_fields = [
+        'property__block_number',
+        'property__lot_number',
+        'property__address_house_number',
+        'property__address_street',
+        'property__address_purok',
+        'property__address_barangay',
+        'property__address_city',
+        'property__address_postal_code',
+        'member__first_name',
+        'member__last_name',
+    ]
     ordering_fields = ['start_date', 'created_at', 'relationship']
     
     ordering = ['-start_date']
@@ -114,7 +123,16 @@ class PropertyViewSet(viewsets.ModelViewSet):
         'destroy': 'properties.delete_property',
     }
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ['block_number', 'lot_number', 'address']
+    search_fields = [
+        'block_number',
+        'lot_number',
+        'address_house_number',
+        'address_street',
+        'address_purok',
+        'address_barangay',
+        'address_city',
+        'address_postal_code',
+    ]
     ordering_fields = ['block_number', 'lot_number', 'occupancy_status', 'created_at']
     ordering = ['block_number', 'lot_number']
     http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']

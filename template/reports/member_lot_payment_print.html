@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HOA Member and Payment Register</title>
     {% include "partials/favicon.html" with icon="📊" %}
     <style>
@@ -25,11 +26,60 @@
             margin-bottom: 8px;
         }
 
+        .print-table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin-bottom: 30px;
+        }
+
         table {
             width: 100%;
+            min-width: 720px;
             border-collapse: collapse;
-            margin-bottom: 30px;
             font-size: 12px;
+        }
+
+        .filter-form input[type="date"] {
+            padding: 8px 10px;
+            border: 1px solid #cdd6dd;
+            border-radius: 6px;
+            font: 14px Arial, sans-serif;
+            min-height: 40px;
+        }
+
+        @media (max-width: 650px) {
+            body {
+                margin: 14px;
+            }
+
+            h1 {
+                font-size: 20px;
+            }
+
+            h2 {
+                font-size: 17px;
+            }
+
+            .report-actions,
+            .filter-form {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .report-button {
+                text-align: center;
+                min-height: 44px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .filter-form input[type="date"] {
+                width: 100%;
+                box-sizing: border-box;
+                font-size: 16px;
+            }
         }
 
         th, td {
@@ -83,11 +133,17 @@
                 display: none;
             }
 
+            .print-table-wrapper {
+                overflow: visible;
+                margin-bottom: 18px;
+            }
+
             body {
                 margin: 8mm;
             }
 
             table {
+                min-width: 0;
                 font-size: 9px;
             }
 
@@ -110,7 +166,12 @@
 <body>
 
     <div class="report-actions">
-        <a class="report-button" href="{% url 'reports:index' %}">Reports</a>
+        <a class="report-button" href="{% url 'reports:index' %}">
+            &larr; Back to Reports
+        </a>
+        <a class="report-button" href="{% url 'dashboard' %}">
+            &larr; Back to Site
+        </a>
         <button class="report-button" onclick="window.print()">Print Report</button>
 
         <a class="report-button" href="{% url 'reports:member_lot_payment_pdf' %}?{{ request.GET.urlencode }}">
@@ -119,13 +180,6 @@
 
         <a class="report-button" href="{% url 'reports:member_lot_payment_excel' %}?{{ request.GET.urlencode }}">
             Download Excel
-        </a>
-        <a class="report-button" href="{% url 'dashboard' %}">
-            &larr; Back to Site
-        </a>
-
-        <a class="report-button" href="{% url 'reports:index' %}">
-            &larr; Back to Reports
         </a>
     </div>
 
@@ -157,6 +211,7 @@
 
     <h2>1. Member and Lot Register</h2>
 
+    <div class="print-table-wrapper">
     <table>
         <thead>
             <tr>
@@ -192,9 +247,11 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 
     <h2>2. Payment History</h2>
 
+    <div class="print-table-wrapper">
     <table>
         <thead>
             <tr>
@@ -234,6 +291,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 
 </body>
 </html>

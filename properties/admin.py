@@ -7,7 +7,16 @@ from .models import Property, MembershipAssignment, Occupant
 @admin.register(Property)
 class PropertyAdmin(admin.ModelAdmin):
     list_display = ('id', 'block_number', 'lot_number', 'occupancy_status', 'created_at')
-    search_fields = ('block_number', 'lot_number', 'address')
+    search_fields = (
+        'block_number',
+        'lot_number',
+        'address_house_number',
+        'address_street',
+        'address_purok',
+        'address_barangay',
+        'address_city',
+        'address_postal_code',
+    )
     list_filter = ('occupancy_status',)
 
     def has_module_permission(self, request):

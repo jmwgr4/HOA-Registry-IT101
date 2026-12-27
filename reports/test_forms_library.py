@@ -55,7 +55,7 @@ class FormsLibraryTests(TestCase):
             last_name='Member',
             email='test.member@example.com',
             contact_number='09170000001',
-            address='TEST DATA',
+            address_barangay='TEST DATA',
             status='ACTIVE'
         )
 

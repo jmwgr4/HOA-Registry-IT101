@@ -100,7 +100,7 @@ def get_property_register_report():
                         'Yes'
                         if assignment.is_primary_contact
                         else 'No'),
-                    property_obj.address or '',
+                    property_obj.formatted_address or '',
                 ]
             })
 
