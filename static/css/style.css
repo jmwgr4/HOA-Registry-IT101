@@ -525,6 +525,7 @@ footer {
 
 .status-badge {
     display: inline-block;
+    white-space: nowrap;
 
     padding: 5px 10px;
 
@@ -1434,9 +1435,17 @@ input.form-control[type="checkbox"] {
     margin-top: 8px;
 }
 
-.report-table td,
+.report-table {
+    min-width: 960px;
+}
+
 .report-table th {
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+}
+
+.report-table td {
+    overflow-wrap: break-word;
+    word-break: normal;
 }
 
 @media (max-width: 650px) {
@@ -1532,6 +1541,8 @@ input.form-control[type="checkbox"] {
     .member-table td {
         padding: 5px !important;
         border: 1px solid #ccc !important;
+        white-space: normal !important;
+        overflow-wrap: break-word !important;
     }
 
     .member-table thead {

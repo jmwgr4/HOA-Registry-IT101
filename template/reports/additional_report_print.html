@@ -131,7 +131,13 @@
 
                         <tr>
                             {% for cell in row.cells %}
-                                <td>{{ cell|default_if_none:"" }}</td>
+                                <td>
+                                    {% if cell == "PENDING" or cell == "VERIFIED" or cell == "REJECTED" or cell == "CANCELLED" or cell == "VOID" or cell == "CONFIRMED" or cell == "ISSUED" or cell == "OCCUPIED" or cell == "VACANT" or cell == "ACTIVE" or cell == "INACTIVE" %}
+                                        <span class="status-badge {{ cell|lower }}">{{ cell }}</span>
+                                    {% else %}
+                                        {{ cell|default_if_none:"" }}
+                                    {% endif %}
+                                </td>
                             {% endfor %}
                         </tr>
 
