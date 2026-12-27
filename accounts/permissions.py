@@ -4,7 +4,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
-from .permission_codes import ROLE_PERMISSION_MAP
+from .permission_codes import ( NON_DELEGABLE_PERMISSIONS, ROLE_PERMISSION_MAP,)
+
+
 
 
 def get_hoa_permission_codes(user):
@@ -33,14 +35,15 @@ def get_hoa_permission_codes(user):
     # role baseline. An explicit deny can remove a role-granted permission.
     if getattr(user, 'pk', None):
         from .models import UserPermissionOverride
-        overrides = UserPermissionOverride.objects.filter(
-            user_id=user.pk
-        ).values_list('permission_code', 'allowed')
+        overrides = UserPermissionOverride.objects.filter( user_id=user.pk).values_list('permission_code', 'allowed')
+        
         for code, allowed in overrides:
             if allowed:
                 permissions.add(code)
             else:
                 permissions.discard(code)
+
+    permissions.difference_update(NON_DELEGABLE_PERMISSIONS)
 
     return frozenset(permissions)
 

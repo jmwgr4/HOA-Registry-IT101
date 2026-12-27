@@ -8,39 +8,34 @@ from .models import (Assessment, AssessmentCategory, AssessmentRateHistory,)
 @admin.register(AssessmentCategory)
 class AssessmentCategoryAdmin(admin.ModelAdmin):
 
-    list_display = ('code', 'name', 'default_amount', 'frequency', 'is_active',)
-    search_fields = ('code', 'name',)
-    list_filter = ('frequency', 'is_active',)
+    list_display = ( 'code', 'name', 'default_amount', 'frequency', 'is_active',)
+
+    search_fields = ( 'code', 'name',)
+
+    list_filter = ( 'frequency', 'is_active',)
 
     def has_module_permission(self, request):
-        return has_hoa_permission(request.user, 'assessments.view_assessment')
+        return has_hoa_permission( request.user, 'assessments.view_assessment')
 
     def has_view_permission(self, request, obj=None):
-        return has_hoa_permission(request.user, 'assessments.view_assessment')
+        return has_hoa_permission( request.user, 'assessments.view_assessment')
 
     def has_add_permission(self, request):
-        return False
+        return has_hoa_permission( request.user,'assessments.add_assessment_category')
 
     def has_change_permission(self, request, obj=None):
-        # Change rates through the audited change-rate service/API.
+        # Category rates must be changed through the audited rate-change process.
         return False
 
     def has_delete_permission(self, request, obj=None):
+        # Categories are retained to preserve financial history.
         return False
 
 
 @admin.register(Assessment)
 class AssessmentAdmin(admin.ModelAdmin):
 
-    list_display = (
-        'id',
-        'property',
-        'category',
-        'amount',
-        'due_date',
-        'status',
-        'created_at',
-    )
+    list_display = ('id','property','category', 'amount', 'due_date','status', 'created_at',)
 
     search_fields = (
         'property__block_number',

@@ -18,6 +18,7 @@ PERMISSION_LABELS = {
     'properties.view_occupants': 'View occupant records',
     'properties.manage_occupants': 'Add and edit occupant records',
     'assessments.view_assessment': 'View assessment records',
+    'assessments.add_assessment_category':'Create assessment categories',
     'assessments.add_assessment': 'Create assessment records',
     'assessments.change_assessment': 'Edit pending or rejected assessments',
     'assessments.delete_assessment': 'Delete an unposted draft assessment',
@@ -59,6 +60,7 @@ VICE_PRESIDENT_PERMISSIONS = frozenset(
     PRESIDENT_PERMISSIONS - {
         'assessments.add_assessment',
         'assessments.delete_assessment',
+        'assessments.add_assessment_category',
 
         'accounts.manage_officers',
         'accounts.manage_officer_permissions',
@@ -106,7 +108,9 @@ NON_DELEGABLE_PERMISSIONS = frozenset({
     'accounts.manage_officer_permissions',
     'assessments.add_assessment',
     'assessments.delete_assessment',
+    'assessments.add_assessment_category',
     # Payment records are immutable after confirmation.
     'payments.change_payment',
     'payments.delete_payment',
+
 })

@@ -68,7 +68,7 @@ class UserPermissionOverride(models.Model):
         if self.granted_by_id:
             from .permissions import has_hoa_permission
             if not has_hoa_permission(self.granted_by, 'accounts.manage_officer_permissions'):
-                raise ValidationError({'granted_by': 'Only an authorized President or Vice President may manage permission overrides.'})
+                raise ValidationError({'granted_by': 'Only an authorized President may manage permission overrides.'})
         if not (self.reason or '').strip():
             raise ValidationError({'reason': 'A reason is required for every permission override.'})
 
