@@ -1,297 +1,211 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HOA Member and Payment Register</title>
-    {% include "partials/favicon.html" with icon="📊" %}
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 25px;
-            color: #222;
+{% extends "base.html" %}
+
+{% block title %}HOA Member and Payment Register | HOA Management System{% endblock %}
+{% block page_heading %}Member, Property &amp; Payment Register{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        @page {
+            size: legal landscape;
+            margin: 10mm;
         }
+    }
+</style>
+{% endblock %}
 
-        a {
-            color: #263746;
-            text-decoration: none;
-        }
+{% block content %}
 
-        a:hover {
-            color: #315d7b;
-            text-decoration: underline;
-        }
+<div class="management-container">
 
-        h1, h2 {
-            margin-bottom: 8px;
-        }
+    <header class="page-header">
 
-        .print-table-wrapper {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            margin-bottom: 30px;
-        }
+        <div>
+            <h1>HOA Member, Property and Payment Register</h1>
+            <p>Internal administrative report. Current member/lot assignments are not date filtered.</p>
+            <p class="report-meta">{{ report.period_label }}</p>
+        </div>
 
-        table {
-            width: 100%;
-            min-width: 720px;
-            border-collapse: collapse;
-            font-size: 12px;
-        }
+        <div class="report-toolbar no-print">
+            <button type="button" class="primary-button" onclick="window.print()">
+                Print Report
+            </button>
 
-        .filter-form input[type="date"] {
-            padding: 8px 10px;
-            border: 1px solid #cdd6dd;
-            border-radius: 6px;
-            font: 14px Arial, sans-serif;
-            min-height: 40px;
-        }
+            <a
+                href="{% url 'reports:member_lot_payment_pdf' %}?{{ request.GET.urlencode }}"
+                class="secondary-button"
+            >
+                Download PDF
+            </a>
 
-        @media (max-width: 650px) {
-            body {
-                margin: 14px;
-            }
+            <a
+                href="{% url 'reports:member_lot_payment_excel' %}?{{ request.GET.urlencode }}"
+                class="secondary-button"
+            >
+                Download Excel
+            </a>
+        </div>
 
-            h1 {
-                font-size: 20px;
-            }
+    </header>
 
-            h2 {
-                font-size: 17px;
-            }
+    <section class="management-card">
 
-            .report-actions,
-            .filter-form {
-                flex-direction: column;
-                align-items: stretch;
-            }
+        <form method="GET" class="search-form no-print">
 
-            .report-button {
-                text-align: center;
-                min-height: 44px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
+            <div class="form-group">
+                <label for="register-start-date">Payment start date</label>
+                <input
+                    id="register-start-date"
+                    type="date"
+                    name="start_date"
+                    class="form-control"
+                    value="{{ request.GET.start_date }}"
+                >
+            </div>
 
-            .filter-form input[type="date"] {
-                width: 100%;
-                box-sizing: border-box;
-                font-size: 16px;
-            }
-        }
+            <div class="form-group">
+                <label for="register-end-date">Payment end date</label>
+                <input
+                    id="register-end-date"
+                    type="date"
+                    name="end_date"
+                    class="form-control"
+                    value="{{ request.GET.end_date }}"
+                >
+            </div>
 
-        th, td {
-            border: 1px solid #ccc;
-            padding: 7px;
-            text-align: left;
-            overflow-wrap: anywhere;
-        }
+            <button type="submit" class="primary-button">
+                Apply Filter
+            </button>
 
-        th {
-            background: #e8edf3;
-        }
+            {% if request.GET.start_date or request.GET.end_date %}
+                <a
+                    href="{% url 'reports:member_lot_payment_print' %}"
+                    class="secondary-button"
+                >
+                    Clear
+                </a>
+            {% endif %}
 
-        .report-actions {
-            margin-bottom: 20px;
-        }
+        </form>
 
-        .report-actions,
-        .filter-form {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-        }
+        {% if report.summary_items %}
+        <div class="report-summary-grid">
+            {% for item in report.summary_items %}
+                <div class="report-summary-item">
+                    <span class="report-summary-label">{{ item.label }}</span>
+                    <strong class="report-summary-value">
+                        {% if "PHP" in item.label %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}
+                    </strong>
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
 
-        .report-button {
-            display: inline-block;
-            padding: 10px 14px;
-            border: 0;
-            border-radius: 6px;
-            background: #142d42;
-            color: white;
-            font: bold 13px Arial, sans-serif;
-            text-decoration: none;
-            cursor: pointer;
-        }
+        <h2 class="report-section-title">1. Member and Lot Register</h2>
 
-        .report-button:hover {
-            background: #244a67;
-            color: white;
-            text-decoration: none;
-        }
+        <div class="table-wrapper">
+            <table class="member-table report-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Member ID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Contact</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Block</th>
+                        <th scope="col">Lot</th>
+                        <th scope="col">Relationship</th>
+                        <th scope="col">Primary Contact</th>
+                    </tr>
+                </thead>
 
-        .filter-form {
-            margin-bottom: 20px;
-        }
+                <tbody>
+                    {% for row in report.member_rows %}
+                    <tr>
+                        <td>{{ row.member_id }}</td>
+                        <td>{{ row.member_name }}</td>
+                        <td>{{ row.contact_number }}</td>
+                        <td>{{ row.email }}</td>
+                        <td>
+                            <span class="status-badge {{ row.member_status|lower }}">
+                                {{ row.member_status }}
+                            </span>
+                        </td>
+                        <td>{{ row.block_number }}</td>
+                        <td>{{ row.lot_number }}</td>
+                        <td>{{ row.relationship }}</td>
+                        <td>{{ row.primary_contact }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="empty-message">No member records found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
-        @media print {
-            .report-actions,
-            .filter-form {
-                display: none;
-            }
+        <h2 class="report-section-title">2. Payment History</h2>
 
-            .print-table-wrapper {
-                overflow: visible;
-                margin-bottom: 18px;
-            }
+        <div class="table-wrapper">
+            <table class="member-table report-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Payment ID</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Receipt</th>
+                        <th scope="col">Payer</th>
+                        <th scope="col">Block</th>
+                        <th scope="col">Lot</th>
+                        <th scope="col">Method</th>
+                        <th scope="col">Reference</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Received By</th>
+                    </tr>
+                </thead>
 
-            body {
-                margin: 8mm;
-            }
+                <tbody>
+                    {% for row in report.payment_rows %}
+                    <tr>
+                        <td>{{ row.payment_id }}</td>
+                        <td>{{ row.payment_date|date:"d M Y" }}</td>
+                        <td>{{ row.receipt_number }}</td>
+                        <td>{{ row.payer_name }}</td>
+                        <td>{{ row.block_number }}</td>
+                        <td>{{ row.lot_number }}</td>
+                        <td>{{ row.payment_method }}</td>
+                        <td>{{ row.reference_number }}</td>
+                        <td>PHP {{ row.amount|floatformat:2 }}</td>
+                        <td>
+                            <span class="status-badge {{ row.payment_status|lower }}">
+                                {{ row.payment_status }}
+                            </span>
+                        </td>
+                        <td>{{ row.received_by }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="11" class="empty-message">No payment records found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
-            table {
-                min-width: 0;
-                font-size: 9px;
-            }
+    </section>
 
-            thead {
-                display: table-header-group;
-            }
-
-            tr {
-                page-break-inside: avoid;
-            }
-
-            @page {
-                size: legal landscape;
-                margin: 10mm;
-            }
-        }
-    </style>
-</head>
-
-<body>
-
-    <div class="report-actions">
-        <a class="report-button" href="{% url 'reports:index' %}">
+    <div class="page-return no-print">
+        <a href="{% url 'reports:index' %}" class="secondary-button">
             &larr; Back to Reports
         </a>
-        <a class="report-button" href="{% url 'dashboard' %}">
+
+        <a href="{% url 'dashboard' %}" class="secondary-button">
             &larr; Back to Site
         </a>
-        <button class="report-button" onclick="window.print()">Print Report</button>
-
-        <a class="report-button" href="{% url 'reports:member_lot_payment_pdf' %}?{{ request.GET.urlencode }}">
-            Download PDF
-        </a>
-
-        <a class="report-button" href="{% url 'reports:member_lot_payment_excel' %}?{{ request.GET.urlencode }}">
-            Download Excel
-        </a>
     </div>
 
-    <h1>HOA Member, Property and Payment Register</h1>
+</div>
 
-    <p>Internal administrative report</p>
-    <p>{{ report.period_label }}. Current member/lot assignments are not date filtered.</p>
-    <ul>{% for item in report.summary_items %}<li><strong>{{ item.label }}:</strong> {% if "PHP" in item.label %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</li>{% endfor %}</ul>
-
-    <form method="GET" class="filter-form">
-
-        <label>Payment start date:</label>
-        <input
-            type="date"
-            name="start_date"
-            value="{{ request.GET.start_date }}"
-        >
-
-        <label>Payment end date:</label>
-        <input
-            type="date"
-            name="end_date"
-            value="{{ request.GET.end_date }}"
-        >
-
-        <button class="report-button" type="submit">Apply Filter</button>
-
-    </form>
-
-    <h2>1. Member and Lot Register</h2>
-
-    <div class="print-table-wrapper">
-    <table>
-        <thead>
-            <tr>
-                <th scope="col">Member ID</th>
-                <th scope="col">Name</th>
-                <th scope="col">Contact</th>
-                <th scope="col">Email</th>
-                <th scope="col">Status</th>
-                <th scope="col">Block</th>
-                <th scope="col">Lot</th>
-                <th scope="col">Relationship</th>
-                <th scope="col">Primary Contact</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            {% for row in report.member_rows %}
-            <tr>
-                <td>{{ row.member_id }}</td>
-                <td>{{ row.member_name }}</td>
-                <td>{{ row.contact_number }}</td>
-                <td>{{ row.email }}</td>
-                <td>{{ row.member_status }}</td>
-                <td>{{ row.block_number }}</td>
-                <td>{{ row.lot_number }}</td>
-                <td>{{ row.relationship }}</td>
-                <td>{{ row.primary_contact }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="9">No member records found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-
-    <h2>2. Payment History</h2>
-
-    <div class="print-table-wrapper">
-    <table>
-        <thead>
-            <tr>
-                <th scope="col">Payment ID</th>
-                <th scope="col">Date</th>
-                <th scope="col">Receipt</th>
-                <th scope="col">Payer</th>
-                <th scope="col">Block</th>
-                <th scope="col">Lot</th>
-                <th scope="col">Method</th>
-                <th scope="col">Reference</th>
-                <th scope="col">Amount</th>
-                <th scope="col">Status</th>
-                <th scope="col">Received By</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            {% for row in report.payment_rows %}
-            <tr>
-                <td>{{ row.payment_id }}</td>
-                <td>{{ row.payment_date|date:"d M Y" }}</td>
-                <td>{{ row.receipt_number }}</td>
-                <td>{{ row.payer_name }}</td>
-                <td>{{ row.block_number }}</td>
-                <td>{{ row.lot_number }}</td>
-                <td>{{ row.payment_method }}</td>
-                <td>{{ row.reference_number }}</td>
-                <td>PHP {{ row.amount|floatformat:2 }}</td>
-                <td>{{ row.payment_status }}</td>
-                <td>{{ row.received_by }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="11">No payment records found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-
-</body>
-</html>
+{% endblock %}

@@ -1,296 +1,173 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends "base.html" %}
 
-    <title>{{ report.title }}</title>
-    {% include "partials/favicon.html" with icon="📊" %}
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 25px;
-            color: #222;
+{% block title %}{{ report.title }} | HOA Management System{% endblock %}
+{% block page_heading %}{{ report.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        @page {
+            size: legal landscape;
+            margin: 10mm;
         }
+    }
+</style>
+{% endblock %}
 
-        a {
-            color: #263746;
-            text-decoration: none;
-        }
+{% block content %}
 
-        a:hover {
-            color: #315d7b;
-            text-decoration: underline;
-        }
+<div class="management-container">
 
-        h1 {
-            margin-bottom: 5px;
-        }
+    <header class="page-header">
 
-        .print-table-wrapper {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            margin-top: 20px;
-        }
+        <div>
+            <h1>{{ report.title }}</h1>
+            <p>Internal HOA administrative report. Financial amounts in PHP.</p>
+            <p class="report-meta">{{ report.period_label }}</p>
+        </div>
 
-        table {
-            width: 100%;
-            min-width: 640px;
-            border-collapse: collapse;
-            font-size: 12px;
-        }
+        <div class="report-toolbar no-print">
+            <button type="button" class="primary-button" onclick="window.print()">
+                Print
+            </button>
 
-        .filter-form input[type="date"] {
-            padding: 8px 10px;
-            border: 1px solid #cdd6dd;
-            border-radius: 6px;
-            font: 14px Arial, sans-serif;
-            min-height: 40px;
-        }
+            <a
+                href="{% url 'reports:additional_report_pdf' report.report_type %}?{{ request.GET.urlencode }}"
+                class="secondary-button"
+            >
+                Download PDF
+            </a>
 
-        @media (max-width: 650px) {
-            body {
-                margin: 14px;
-            }
+            <a
+                href="{% url 'reports:additional_report_excel' report.report_type %}?{{ request.GET.urlencode }}"
+                class="secondary-button"
+            >
+                Download Excel
+            </a>
+        </div>
 
-            h1 {
-                font-size: 20px;
-            }
+    </header>
 
-            .actions,
-            .filter-form,
-            .return-actions {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .report-button {
-                text-align: center;
-                min-height: 44px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-
-            .filter-form input[type="date"] {
-                width: 100%;
-                box-sizing: border-box;
-                font-size: 16px;
-            }
-        }
-
-        th, td {
-            border: 1px solid #ccc;
-            padding: 7px;
-            text-align: left;
-            overflow-wrap: anywhere;
-        }
-
-        th {
-            background: #e8edf3;
-        }
-
-        .actions,
-        .filter-form {
-            margin-bottom: 20px;
-        }
-
-        .actions,
-        .filter-form {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .report-button {
-            display: inline-block;
-            padding: 10px 14px;
-            border: 0;
-            border-radius: 6px;
-            background: #142d42;
-            color: white;
-            font: bold 13px Arial, sans-serif;
-            text-decoration: none;
-            cursor: pointer;
-        }
-
-        .report-button:hover {
-            background: #244a67;
-            color: white;
-            text-decoration: none;
-        }
-
-        .summary {
-            margin-top: 15px;
-        }
-
-        @media print {
-
-            .actions,
-            .filter-form {
-                display: none;
-            }
-
-            .print-table-wrapper {
-                overflow: visible;
-                margin-top: 10px;
-            }
-
-            body {
-                margin: 8mm;
-            }
-
-            table {
-                min-width: 0;
-                font-size: 9px;
-            }
-
-            thead {
-                display: table-header-group;
-            }
-
-            tr {
-                page-break-inside: avoid;
-            }
-
-            @page {
-                size: legal landscape;
-                margin: 10mm;
-            }
-        }
-        .return-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 25px;
-            margin-bottom: 20px;
-        }
-
-        @media print {
-            .return-actions {
-                display: none !important;
-            }
-        }
-    </style>
-</head>
-
-<body>
-
-    <div class="actions">
-
-        <a class="report-button" href="{% url 'reports:index' %}">Reports</a>
-        <button class="report-button" onclick="window.print()">
-            Print
-        </button>
-
-        <a class="report-button" href="{% url 'reports:additional_report_pdf' report.report_type %}?{{ request.GET.urlencode }}">
-            Download PDF
-        </a>
-
-        <a class="report-button" href="{% url 'reports:additional_report_excel' report.report_type %}?{{ request.GET.urlencode }}">
-            Download Excel
-        </a>
-
-    </div>
-
-    <h1>{{ report.title }}</h1>
-
-    <p>Internal HOA administrative report. Financial amounts in PHP.</p>
-    <p>{{ report.period_label }}</p>
-    {% if report.notice %}<p>{{ report.notice }}</p>{% endif %}
-
-    {% if report.date_filter %}
-
-    <form method="GET" class="filter-form">
-
-        <label>
-            {{ report.date_filter_label }} from:
-        </label>
-
-        <input
-            type="date"
-            name="start_date" {% if report.report_type == "financial-ledger" %}required{% endif %}
-            value="{{ request.GET.start_date }}"
-        >
-
-        <label>
-            To:
-        </label>
-
-        <input
-            type="date"
-            name="end_date" {% if report.report_type == "financial-ledger" %}required{% endif %}
-            value="{{ request.GET.end_date }}"
-        >
-
-        <button class="report-button" type="submit">
-            Apply Filter
-        </button>
-
-    </form>
-
+    {% if report.notice %}
+        <div class="notification warning">
+            <strong>Notice:</strong> {{ report.notice }}
+        </div>
     {% endif %}
 
-    <div class="summary">
+    <section class="management-card">
 
-        {% for item in report.summary %}
+        {% if report.date_filter %}
+        <form method="GET" class="search-form no-print">
 
-            <p>
-                <strong>{{ item.label }}:</strong>
-                {% if "PHP" in item.label %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}
-            </p>
+            <div class="form-group">
+                <label for="report-start-date">{{ report.date_filter_label }} from</label>
+                <input
+                    id="report-start-date"
+                    type="date"
+                    name="start_date"
+                    class="form-control"
+                    {% if report.report_type == "financial-ledger" %}required{% endif %}
+                    value="{{ request.GET.start_date }}"
+                >
+            </div>
 
-        {% endfor %}
+            <div class="form-group">
+                <label for="report-end-date">To</label>
+                <input
+                    id="report-end-date"
+                    type="date"
+                    name="end_date"
+                    class="form-control"
+                    {% if report.report_type == "financial-ledger" %}required{% endif %}
+                    value="{{ request.GET.end_date }}"
+                >
+            </div>
 
-    </div>
+            <button type="submit" class="primary-button">
+                Apply Filter
+            </button>
 
-    <div class="print-table-wrapper">
-    <table>
+            {% if request.GET.start_date or request.GET.end_date %}
+                {% if report.report_type != "financial-ledger" %}
+                <a
+                    href="{% url 'reports:additional_report_print' report.report_type %}"
+                    class="secondary-button"
+                >
+                    Clear
+                </a>
+                {% endif %}
+            {% endif %}
 
-        <thead>
-            <tr>
-                {% for column in report.columns %}
-                    <th scope="col">{{ column.label }}</th>
-                {% endfor %}
-            </tr>
-        </thead>
+        </form>
+        {% endif %}
 
-        <tbody>
+        {% if report.summary %}
+        <div class="report-summary-grid">
+            {% for item in report.summary %}
+                <div class="report-summary-item">
+                    <span class="report-summary-label">{{ item.label }}</span>
+                    <strong class="report-summary-value">
+                        {% if "PHP" in item.label %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}
+                    </strong>
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
 
-            {% for row in report.rows %}
+        <div class="table-wrapper">
+            <table class="member-table report-table">
 
-                <tr>
+                <thead>
+                    <tr>
+                        {% for column in report.columns %}
+                            <th scope="col">{{ column.label }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
 
-                    {% for cell in row.cells %}
-                        <td>{{ cell|default_if_none:"" }}</td>
+                <tbody>
+
+                    {% for row in report.rows %}
+
+                        <tr>
+                            {% for cell in row.cells %}
+                                <td>
+                                    {% if cell == "PENDING" or cell == "VERIFIED" or cell == "REJECTED" or cell == "CANCELLED" or cell == "VOID" or cell == "CONFIRMED" or cell == "ISSUED" or cell == "OCCUPIED" or cell == "VACANT" or cell == "ACTIVE" or cell == "INACTIVE" %}
+                                        <span class="status-badge {{ cell|lower }}">{{ cell }}</span>
+                                    {% else %}
+                                        {{ cell|default_if_none:"" }}
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="{{ report.columns|length }}" class="empty-message">
+                                No records found.
+                            </td>
+                        </tr>
+
                     {% endfor %}
 
-                </tr>
+                </tbody>
 
-            {% empty %}
+            </table>
+        </div>
 
-                <tr>
-                    <td colspan="{{ report.columns|length }}">
-                        No records found.
-                    </td>
-                </tr>
+    </section>
 
-            {% endfor %}
+    <div class="page-return no-print">
+        <a href="{% url 'reports:index' %}" class="secondary-button">
+            &larr; Back to Reports
+        </a>
 
-        </tbody>
-
-    </table>
+        <a href="{% url 'dashboard' %}" class="secondary-button">
+            &larr; Back to Site
+        </a>
     </div>
-    <div class="return-actions">
-    <a href="{% url 'reports:index' %}" class="report-button">
-        &larr; Back to Reports
-    </a>
 
-    <a href="{% url 'dashboard' %}" class="report-button">
-        &larr; Back to Site
-    </a>
-    </div>
-</body>
-</html>
+</div>
+
+{% endblock %}
