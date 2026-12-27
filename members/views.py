@@ -75,8 +75,7 @@ def member_list(request):
             Q(address_purok__icontains=query) |
             Q(address_barangay__icontains=query) |
             Q(address_city__icontains=query) |
-            Q(address_postal_code__icontains=query) |
-            Q(address__icontains=query)
+            Q(address_postal_code__icontains=query)
 
         )
 

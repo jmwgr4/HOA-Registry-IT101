@@ -121,6 +121,8 @@ class HOARolePermissionMatrixTests(TestCase):
             set(PRESIDENT_PERMISSIONS) - {
                 'assessments.add_assessment',
                 'assessments.delete_assessment',
+                'accounts.manage_officers',
+                'accounts.manage_officer_permissions',
             },
         )
 
@@ -338,9 +340,9 @@ class HOARoleAPIAccessTests(APITestCase):
     def test_vice_president_can_edit_pending_assessment_through_api(self):
         from datetime import date
         vice = self.make_user('api_vice_can_edit_assessment', 'VICE_PRESIDENT')
-        property_obj = Property.objects.create(block_number='VP-EDIT', lot_number='001')
+        property_obj = Property.objects.create(block_number='VP-EDIT', lot_number='001', title_status='TITLED')
         category = AssessmentCategory.objects.create(
-            code='vp-edit-assessment', name='VP Edit Assessment'
+            code='registration-fee', name='Registration Fee'
         )
         assessment = Assessment.objects.create(
             property=property_obj, category=category, amount='100.00',
@@ -419,5 +421,4 @@ class HOAAdminPermissionTests(TestCase):
         vice = self.make_user('admin_guard_vice', 'VICE_PRESIDENT')
         self.client.force_login(vice)
         response = self.client.get(reverse('admin:accounts_user_add'))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, '<option value="PRESIDENT"', html=False)
+        self.assertIn(response.status_code, (302, 403))

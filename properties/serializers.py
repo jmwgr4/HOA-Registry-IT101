@@ -16,7 +16,6 @@ class PropertySerializer(serializers.ModelSerializer):
             'block_number',
             'lot_number',
 
-            'address',
             'address_house_number',
             'address_street',
             'address_purok',

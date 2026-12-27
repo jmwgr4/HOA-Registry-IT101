@@ -61,7 +61,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
         self.property = Property.objects.create(
             block_number='ADJ-TEST',
             lot_number='001',
-            address='TEST DATA ONLY',
+            address_street='TEST DATA ONLY',
             occupancy_status='OCCUPIED',
             title_status='TITLED',
             title_date=today,

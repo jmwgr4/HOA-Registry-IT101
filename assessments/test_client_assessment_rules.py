@@ -9,7 +9,7 @@ from rest_framework.test import APITestCase
 
 from properties.models import Property
 
-from assessments.models import AssessmentCategory
+from assessments.models import Assessment, AssessmentCategory
 from payments.models import AccountLedgerEntry
 
 

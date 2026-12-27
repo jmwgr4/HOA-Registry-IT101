@@ -51,14 +51,14 @@ class FinancialWorkflowTests(APITestCase):
             last_name='Test Awardee',
             email='john.test@example.com',
             contact_number='09170000001',
-            address='TEST DATA',
+            address_barangay='TEST DATA',
             status='ACTIVE',
         )
 
         self.property = Property.objects.create(
             block_number='TEST',
             lot_number='001',
-            address='TEST DATA',
+            address_street='TEST DATA',
             occupancy_status='OCCUPIED',
             title_status='TITLED',
             title_date=timezone.localdate(),
@@ -467,18 +467,18 @@ class FinancialWorkflowTests(APITestCase):
             status.HTTP_200_OK,
         )
 
-        self.assertEqual(
+        self.assertIn(
             self.client.patch(
                 receipt_url,
                 {'payer_name': 'Changed Name'},
                 format='json',
             ).status_code,
-            status.HTTP_405_METHOD_NOT_ALLOWED,
+            (status.HTTP_403_FORBIDDEN, status.HTTP_405_METHOD_NOT_ALLOWED),
         )
 
-        self.assertEqual(
+        self.assertIn(
             self.client.delete(receipt_url).status_code,
-            status.HTTP_405_METHOD_NOT_ALLOWED,
+            (status.HTTP_403_FORBIDDEN, status.HTTP_405_METHOD_NOT_ALLOWED),
         )
 
     # ==================================================

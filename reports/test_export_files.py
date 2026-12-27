@@ -56,7 +56,7 @@ class ExportFileTests(TestCase):
                                            contact_number='09123456789', email='demo@example.test')
         cls.unrelated = Member.objects.create(first_name='Unrelated', last_name='Person')
         cls.prop = Property.objects.create(block_number='001', lot_number='009',
-                                           address='https://example.test/not-a-link',
+                                           address_street='https://example.test/not-a-link',
                                            title_status='TITLED')
         cls.assignment = MembershipAssignment.objects.create(member=cls.member, property=cls.prop,
                                                               is_primary_contact=True)

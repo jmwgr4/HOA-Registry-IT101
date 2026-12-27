@@ -11,7 +11,13 @@
 
         <div>
             <h1>Receipt Records</h1>
-            <p>Total Receipts: {{ total_receipts }}</p>
+            <p>
+                {% if query or status %}
+                    Showing {{ matching_receipts }} of {{ total_receipts }} receipts
+                {% else %}
+                    Total Receipts: {{ total_receipts }}
+                {% endif %}
+            </p>
         </div>
 
     </header>
@@ -28,7 +34,7 @@
                 placeholder="Search receipt number or payer..."
             >
 
-            <select name="status" class="form-control">
+            <select name="status" class="form-control" aria-label="Filter by receipt status">
 
                 <option value="">All Statuses</option>
 
@@ -43,7 +49,11 @@
 
             </select>
 
-            <button class="secondary-button">Search</button>
+            <button type="submit" class="secondary-button">Search</button>
+
+            {% if query or status %}
+                <a href="{% url 'receipts:list' %}" class="secondary-button">Clear</a>
+            {% endif %}
 
         </form>
 
@@ -99,7 +109,7 @@
                     {% empty %}
 
                         <tr>
-                            <td colspan="7">No receipt records found.</td>
+                            <td colspan="7" class="empty-message">No receipt records found.</td>
                         </tr>
 
                     {% endfor %}
@@ -120,7 +130,7 @@
                 </a>
             {% endif %}
 
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
 
             {% if page_obj.has_next %}
                 <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}">

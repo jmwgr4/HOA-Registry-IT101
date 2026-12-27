@@ -87,10 +87,7 @@ class Property(models.Model):
             for part in parts
             if part and part.strip())
 
-        if structured_address:
-            return structured_address
-
-        return (self.address or '').strip()
+        return structured_address
 
 
     class Meta:
