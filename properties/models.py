@@ -35,8 +35,8 @@ class Property(models.Model):
         ('OWNER', 'Owner'),
         ('CO_OWNER', 'Co-owner'),
         ('HOUSEHOLD', 'Household Member'),
-        ('TENANT', 'Tenant'),
-        ('REPRESENTATIVE', 'Representative'),
+        ('TENANT', 'Tenant / Resident'),
+        ('REPRESENTATIVE', 'Authorized Representative'),
     ]
 
     # Property Information

@@ -106,37 +106,66 @@ def post_payment_collection(payment, recorded_by):
     if payment.status != 'CONFIRMED':
         raise ValidationError('Only confirmed payments can be posted to the ledger.')
 
-    allocations = PaymentAllocation.objects.filter(payment = payment).select_related('assessment', 'assessment__category')
+    allocations = list(
+        PaymentAllocation.objects.filter(
+            payment=payment).select_related('assessment', 'assessment__category', 'assessment__property',))
 
-    if not allocations.exists():
-        raise ValidationError('A payment must have an assessment allocation.')
+    # Current HOA rules permit one full payment per assessment.
+    if len(allocations) != 1:
+        raise ValidationError('A payment must have exactly one assessment allocation.')
 
-    entries = []
+    allocation = allocations[0]
+    assessment = allocation.assessment
 
-    for allocation in allocations:
+    if assessment.status != 'VERIFIED':
+        raise ValidationError('Only verified assessments can receive payments.')
 
-        entries.append(
-            create_ledger_entry(
-                awardee=payment.payer,
-                property_obj=payment.property,
-                category=allocation.assessment.category,
-                assessment=allocation.assessment,
-                payment=payment,
-                entry_type='CREDIT',
-                source_type='PAYMENT',
-                amount=allocation.amount,
-                effective_date=payment.payment_date,
-                source_key=(
-                    f'PAYMENT:{payment.pk}:'
-                    f'ALLOCATION:{allocation.pk}'
-                ),
-                recorded_by=recorded_by,
-                description='Cash collection',
-                reference=payment.reference_number or ''
-            )
+    if payment.property_id != assessment.property_id:
+        raise ValidationError( 'Payment and assessment must belong to the same property.' )
+
+    if allocation.amount != payment.amount:
+        raise ValidationError( 'The payment allocation must equal the full payment amount.' )
+
+    # Find the original assessment debit.
+    original_charge = AccountLedgerEntry.objects.filter( source_key=f'ASSESSMENT:{assessment.pk}:CHARGE').first()
+
+    if not original_charge:
+        raise ValidationError(
+            'The original assessment charge is missing from the ledger.'
         )
 
-    return entries
+    if (
+        original_charge.entry_type != 'DEBIT'
+        or original_charge.source_type != 'ASSESSMENT'
+        or original_charge.assessment_id != assessment.pk
+        or original_charge.property_id != assessment.property_id
+        or original_charge.category_id != assessment.category_id
+        or original_charge.amount != assessment.amount
+    ):
+        raise ValidationError('The original assessment charge is inconsistent.')
+
+    if original_charge.awardee_id != payment.payer_id:
+        raise ValidationError(
+            'The payment account does not match the original '
+            'assessment awardee. Manual review is required.')
+
+    return [
+        create_ledger_entry(
+            awardee=original_charge.awardee,
+            property_obj=payment.property,
+            category=assessment.category,
+            assessment=assessment,
+            payment=payment,
+            entry_type='CREDIT',
+            source_type='PAYMENT',
+            amount=allocation.amount,
+            effective_date=payment.payment_date,
+            source_key=( f'PAYMENT:{payment.pk}:' f'ALLOCATION:{allocation.pk}'),
+            recorded_by=recorded_by,
+            description='Cash collection',
+            reference=payment.reference_number or ''
+        )
+    ]
 
 
 @transaction.atomic

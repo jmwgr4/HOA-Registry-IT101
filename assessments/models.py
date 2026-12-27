@@ -65,7 +65,7 @@ class Assessment(models.Model):
         ('REJECTED', 'Rejected'),
         ('CANCELLED', 'Cancelled'),
         ('VOID', 'Voided (Legacy)'),
-    ]
+]
 
     # Related records
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='assessments')

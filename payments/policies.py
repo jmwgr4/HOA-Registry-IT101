@@ -7,6 +7,8 @@ from properties.models import MembershipAssignment
 
 from .services import get_assessment_balance
 
+from .models import AccountLedgerEntry
+
 
 ALLOWED_CATEGORIES = {
     'registration-fee',
@@ -40,36 +42,22 @@ def get_current_awardee_assignment(payer, property_obj):
     return assignments.first()
 
 
-def validate_cash_payment(
-    payer,
-    assessment,
-    amount,
-    paid_by_occupant=None
-):
+def validate_cash_payment( payer,assessment, amount, paid_by_occupant=None):
 
     # 1. Validate the awardee.
     if payer.status != 'ACTIVE':
-        raise ValidationError(
-            'The awardee must have an active member record.'
-        )
+        raise ValidationError('The awardee must have an active member record.')
 
     # 2. Validate the assessment.
     if assessment.status != 'VERIFIED':
-        raise ValidationError(
-            'Only verified assessments can receive payments.'
-        )
+        raise ValidationError('Only verified assessments can receive payments.')
 
     # 3. Validate property title.
     if assessment.property.title_status != 'TITLED':
-        raise ValidationError(
-            'Only titled properties are eligible for payment.'
-        )
+        raise ValidationError('Only titled properties are eligible for payment.')
 
     # 4. Verify that the payer is the current awardee.
-    assignment = get_current_awardee_assignment(
-        payer,
-        assessment.property
-    )
+    assignment = get_current_awardee_assignment( payer, assessment.property)
 
     # 5. Validate the actual person paying.
     if paid_by_occupant:
@@ -148,5 +136,32 @@ def validate_cash_payment(
                     'The Registration Fee must be fully paid before '
                     'Monthly Dues can be paid.'
                 )
+
+    # Verify that the original assessment charge exists.
+    original_charge = AccountLedgerEntry.objects.filter(source_key=f'ASSESSMENT:{assessment.pk}:CHARGE').first()
+
+    if not original_charge:
+        raise ValidationError(
+            'The original assessment charge is missing from the ledger. '
+            'Payment cannot proceed until the ledger is reconciled.')
+
+    if (
+        original_charge.assessment_id != assessment.pk
+        or original_charge.property_id != assessment.property_id
+        or original_charge.category_id != assessment.category_id
+        or original_charge.entry_type != 'DEBIT'
+        or original_charge.source_type != 'ASSESSMENT'
+        or original_charge.amount != assessment.amount):
+
+        raise ValidationError(
+            'The original assessment ledger entry is inconsistent. '
+            'Payment requires manual review.')
+
+    # Do not automatically transfer an old awardee's debt.
+    if original_charge.awardee_id != payer.pk:
+        raise ValidationError(
+            'This assessment belongs to a previous awardee account. '
+            'Payment is blocked pending an authorized succession '
+            'or debt-transfer decision.')
 
     return assignment

@@ -7,12 +7,7 @@ from django.db.models import Sum
 from assessments.models import Assessment
 from properties.models import MembershipAssignment
 
-from payments.models import (
-    AccountLedgerEntry,
-    Payment,
-    PaymentAllocation,
-    FinancialAdjustment,
-)
+from payments.models import ( AccountLedgerEntry, Payment, PaymentAllocation, FinancialAdjustment,)
 
 
 ZERO = Decimal('0.00')
@@ -22,8 +17,7 @@ class Command(BaseCommand):
 
     help = (
         'Read-only audit of HOA financial ledger consistency. '
-        'Does not create, modify, or delete records.'
-    )
+        'Does not create, modify, or delete records.')
 
     def handle(self, *args, **options):
 
@@ -146,20 +140,32 @@ class Command(BaseCommand):
                         'assigned to the wrong historical awardee.'
                     )
 
-            elif assessment.status == 'CANCELLED':
+                elif assessment.status in ['CANCELLED', 'VOID']:
 
-                if not charge:
-                    report(
-                        'WARNING',
-                        f'Cancelled assessment {assessment.pk} '
-                        'has no original charge to reconcile.'
-                    )
+                    if not charge:
+
+                        if cancellation:
+                            report(
+                                'ERROR',
+                                f'Assessment {assessment.pk} has a '
+                                'cancellation reversal but no original charge.')
+
+                        elif assessment.verified_at:
+                            report(
+                                'WARNING',
+                                f'Assessment {assessment.pk} was verified '
+                                'but has no original ledger charge.'
+                            )
+
+                    # Pending or rejected assessments cancelled before
+                    # verification legitimately have no ledger entries.
 
                 elif not cancellation:
+
                     report(
-                        'WARNING',
-                        f'Cancelled assessment {assessment.pk} '
-                        'is missing its cancellation reversal.'
+                        'ERROR',
+                        f'Cancelled assessment {assessment.pk} has '
+                        'an original charge but no cancellation reversal.'
                     )
 
                 else:
@@ -191,6 +197,23 @@ class Command(BaseCommand):
                             f'Assessment {assessment.pk} charge and '
                             'cancellation have different awardees.'
                         )
+
+                    if charge.property_id != cancellation.property_id:
+                        report(
+                            'ERROR',
+                            f'Assessment {assessment.pk} charge and '
+                            'cancellation have different properties.'
+                        )
+
+            elif assessment.status in ['PENDING', 'REJECTED']:
+
+                if charge or cancellation:
+                    report(
+                        'ERROR',
+                        f'Assessment {assessment.pk} is '
+                        f'{assessment.status} but has ledger entries. '
+                        'Review its posting history.'
+                    )
 
             elif assessment.status in ['VOID', 'REJECTED']:
 
