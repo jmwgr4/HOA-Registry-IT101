@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}
+    Officer Login | HOA Management System
+{% endblock %}
+
+{% block content %}
+
+<div class="login-container">
+
+    <div class="brand">
+
+        <img
+            src="{% static 'image/logo.jpg' %}"
+            alt="Pinamanculan Subdivision Homeowners Association"
+            class="brand-logo"
+        >
+
+        <h1>HOA Management System</h1>
+
+        <p class="portal-label">OFFICER PORTAL</p>
+
+    </div>
+
+
+    <section class="login-card">
+
+        <h2>Welcome Back</h2>
+
+        <p class="description">
+            Sign in to access the association management system.
+        </p>
+
+        {% if form.errors %}
+
+            <div class="error-message">
+                Invalid login credentials or unauthorized account.
+                Please try again.
+            </div>
+
+        {% endif %}
+
+        <form method="POST" action="{% url 'login' %}">
+
+            {% csrf_token %}
+
+            <div class="form-group">
+
+                <label for="{{ form.username.id_for_label }}">
+                    Username
+                </label>
+
+                {{ form.username }}
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="{{ form.password.id_for_label }}">
+                    Password
+                </label>
+
+                {{ form.password }}
+
+            </div>
+
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <button type="submit" class="login-button">
+                Sign In
+            </button>
+
+        </form>
+
+        <p class="security-notice">
+            Authorized personnel only.
+            Keep your credentials confidential.
+        </p>
+
+    </section>
+
+</div>
+
+{% endblock %}
