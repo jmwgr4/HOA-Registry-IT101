@@ -105,8 +105,9 @@ class Property(models.Model):
 class MembershipAssignment(models.Model):
 
     RELATIONSHIP_CHOICES = [
+        ('AWARDEE', 'Awardee'),
         ('OWNER', 'Owner'),
-        ('CO_OWNER', 'Co-owner'),
+        ('CO_OWNER', 'Conjugal Co-Owner'),
         ('HOUSEHOLD', 'Household Member'),
         ('TENANT', 'Tenant / Resident'),
         ('REPRESENTATIVE', 'Authorized Representative'),
@@ -194,6 +195,8 @@ class Occupant(models.Model):
 
     can_pay_dues = models.BooleanField(default=False)
 
+    is_current_heir = models.BooleanField(default=False)
+
     start_date = models.DateField(
         default=timezone.localdate )
 
@@ -202,6 +205,41 @@ class Occupant(models.Model):
     remarks = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+
+        if self.end_date and self.start_date and self.end_date < self.start_date:
+            raise ValidationError({'end_date': 'End date cannot be earlier than start date.'})
+
+        if self.is_current_heir:
+            if self.end_date is not None:
+                raise ValidationError({
+                    'is_current_heir': 'A historical or ended occupant cannot be designated as the current heir.'
+                })
+
+            if self.assignment_id:
+                if self.assignment.end_date is not None:
+                    raise ValidationError({
+                        'is_current_heir': 'An occupant under an ended assignment cannot be designated as the current heir.'
+                    })
+
+                other_heirs = Occupant.objects.filter(
+                    assignment__property_id=self.assignment.property_id,
+                    end_date__isnull=True,
+                    is_current_heir=True,
+                )
+                if self.pk:
+                    other_heirs = other_heirs.exclude(pk=self.pk)
+                if other_heirs.exists():
+                    raise ValidationError({
+                        'is_current_heir': (
+                            'Another current heir is already designated for this property. '
+                            'Remove the existing heir designation before assigning a new one.'
+                        )
+                    })
 
     def __str__(self):
 

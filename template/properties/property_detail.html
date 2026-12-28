@@ -79,22 +79,27 @@
                             <td>{{ assignment.start_date }}</td>
 
                             <td>
+                                {% if hoa_permissions.properties.assign_lot or hoa_permissions.properties.end_lot_assignment %}
+                                <div class="table-actions">
+                                    {% if hoa_permissions.properties.assign_lot %}
+                                    <a href="{% url 'properties:edit_assignment' assignment.pk %}" class="secondary-button">
+                                        Edit
+                                    </a>
+                                    {% endif %}
 
-                                {% if hoa_permissions.properties.end_lot_assignment %}
-                                <form
-                                    method="POST"
-                                    action="{% url 'properties:end_assignment' assignment.pk %}"
-                                >
-
-                                    {% csrf_token %}
-
-                                    <button type="submit" class="secondary-button">
-                                        End Assignment
-                                    </button>
-
-                                </form>
+                                    {% if hoa_permissions.properties.end_lot_assignment %}
+                                    <form
+                                        method="POST"
+                                        action="{% url 'properties:end_assignment' assignment.pk %}"
+                                    >
+                                        {% csrf_token %}
+                                        <button type="submit" class="secondary-button">
+                                            End Assignment
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
                                 {% else %}—{% endif %}
-
                             </td>
 
                         </tr>
@@ -103,6 +108,221 @@
 
                         <tr>
                             <td colspan="5">No members assigned.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <hr>
+
+        <div class="page-header">
+
+            <h2>Current Occupants &amp; Heir Designation</h2>
+
+            {% if hoa_permissions.properties.manage_occupants and current_assignments %}
+            <a href="{% url 'properties:add_occupant' property.pk %}" class="primary-button">+ Add Occupant</a>
+            {% endif %}
+
+        </div>
+
+        {% if current_heir %}
+            <div class="info-notice" role="status">
+                <strong>Current Heir:</strong> {{ current_heir }}
+                (linked to {{ current_heir.assignment.member.first_name }} {{ current_heir.assignment.member.last_name }} — {{ current_heir.assignment.get_relationship_display }}).
+                <br>
+                <small>Heir designation is an HOA administrative record and does not transfer legal ownership or property title.</small>
+            </div>
+        {% else %}
+            <div class="info-notice" role="status">
+                No current heir has been designated.
+                {% if has_active_ownership_assignments %}
+                    <br>
+                    <small>Existing Awardee and Conjugal Co-Owner assignments must be ended before designating a Household Member as the current heir.</small>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Occupant</th>
+                        <th scope="col">Assignment</th>
+                        <th scope="col">Relationship to Awardee</th>
+                        <th scope="col">Heir Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for occ in current_occupants %}
+
+                        <tr>
+                            <td>
+                                {{ occ }}
+                                {% if occ.contact_number %}
+                                    <br><small class="muted-text">{{ occ.contact_number }}</small>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ occ.assignment.member.first_name }} {{ occ.assignment.member.last_name }}
+                                <br><small class="muted-text">{{ occ.assignment.get_relationship_display }}</small>
+                            </td>
+
+                            <td>{{ occ.relationship_to_awardee|default:"—" }}</td>
+
+                            <td>
+                                {% if occ.is_current_heir %}
+                                    <span class="status-badge verified">Current Heir</span>
+                                {% else %}
+                                    <span class="muted-text">Not Current Heir</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if hoa_permissions.properties.manage_heir %}
+                                    {% if occ.is_current_heir %}
+                                        <a href="{% url 'properties:remove_heir' property.pk occ.pk %}" class="danger-button">
+                                            Remove Heir
+                                        </a>
+                                    {% elif occ.pk in eligible_heir_ids %}
+                                        <a href="{% url 'properties:designate_heir' property.pk occ.pk %}" class="primary-button">
+                                            Designate as Heir
+                                        </a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="5">No current occupants recorded.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <hr>
+
+        <h2>Historical Occupants</h2>
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Occupant</th>
+                        <th scope="col">Assignment</th>
+                        <th scope="col">Start Date</th>
+                        <th scope="col">End Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for occ in historical_occupants %}
+
+                        <tr>
+                            <td>{{ occ }}</td>
+                            <td>
+                                {{ occ.assignment.member.first_name }} {{ occ.assignment.member.last_name }}
+                                ({{ occ.assignment.get_relationship_display }})
+                            </td>
+                            <td>{{ occ.start_date|default:"—" }}</td>
+                            <td>{{ occ.end_date|default:occ.assignment.end_date|default:"—" }}</td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="4">No historical occupants recorded.</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <hr>
+
+        <div class="page-header">
+
+            <h2>Awardee Succession</h2>
+
+            {% if hoa_permissions.properties.manage_awardee_succession and can_complete_succession %}
+            <a href="{% url 'properties:record_succession' property.pk %}" class="primary-button">Complete Succession</a>
+            {% endif %}
+
+        </div>
+
+        <div class="table-wrapper">
+
+            <table class="member-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Effective Date</th>
+                        <th scope="col">Previous Awardee</th>
+                        <th scope="col">New Awardee</th>
+                        <th scope="col">Document Reference</th>
+                        <th scope="col">Approved By</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in successions %}
+
+                        <tr>
+                            <td>{{ item.effective_date }}</td>
+                            <td>
+                                {{ item.previous_assignment.member.first_name }}
+                                {{ item.previous_assignment.member.last_name }}
+                            </td>
+                            <td>
+                                {{ item.successor_assignment.member.first_name }}
+                                {{ item.successor_assignment.member.last_name }}
+                            </td>
+                            <td>{{ item.document_reference|default:"—" }}</td>
+                            <td>
+                                {% if item.approved_by %}
+                                    {{ item.approved_by.get_full_name|default:item.approved_by.username }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="5">No awardee successions recorded.</td>
                         </tr>
 
                     {% endfor %}

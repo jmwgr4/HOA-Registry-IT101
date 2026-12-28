@@ -483,6 +483,60 @@ footer {
     text-decoration: underline;
 }
 
+.member-table a.primary-button,
+.member-table a.danger-button {
+    color: white;
+    text-decoration: none;
+}
+
+.member-table a.primary-button:hover,
+.member-table a.danger-button:hover {
+    color: white;
+    text-decoration: none;
+}
+
+.member-table a.secondary-button {
+    color: #263746;
+    text-decoration: none;
+}
+
+.member-table a.secondary-button:hover {
+    color: #263746;
+    text-decoration: none;
+}
+
+.table-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.table-actions form {
+    margin: 0;
+}
+
+.info-notice,
+.warning-notice {
+    padding: 13px 15px;
+    border-radius: 6px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.info-notice {
+    background: #eef4f8;
+    border: 1px solid #d2e0ea;
+    color: #1f3c52;
+}
+
+.warning-notice {
+    background: #fff6df;
+    border: 1px solid #efd99f;
+    color: #6b4e09;
+}
+
 .edit-link {
     color: #263746;
     font-weight: bold;

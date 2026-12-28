@@ -14,6 +14,7 @@ PERMISSION_LABELS = {
     'properties.delete_property': 'Delete an unused lot/property',
     'properties.assign_lot': 'Assign an existing lot to a member',
     'properties.end_lot_assignment': 'End an existing lot assignment',
+    'properties.manage_heir': 'Designate, remove, or replace a property current heir',
     'properties.manage_awardee_succession': 'Record awardee succession',
     'properties.view_occupants': 'View occupant records',
     'properties.manage_occupants': 'Add and edit occupant records',
@@ -61,6 +62,7 @@ VICE_PRESIDENT_PERMISSIONS = frozenset(
         'assessments.add_assessment',
         'assessments.delete_assessment',
         'assessments.add_assessment_category',
+        'properties.manage_heir',
 
         'accounts.manage_officers',
         'accounts.manage_officer_permissions',

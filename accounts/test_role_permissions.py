@@ -120,7 +120,9 @@ class HOARolePermissionMatrixTests(TestCase):
             set(VICE_PRESIDENT_PERMISSIONS),
             set(PRESIDENT_PERMISSIONS) - {
                 'assessments.add_assessment',
+                'assessments.add_assessment_category',
                 'assessments.delete_assessment',
+                'properties.manage_heir',
                 'accounts.manage_officers',
                 'accounts.manage_officer_permissions',
             },

@@ -1,8 +1,9 @@
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.utils import timezone
-from django.db.models import Q
-from properties.models import MembershipAssignment
 
 from properties.models import MembershipAssignment
 
@@ -317,3 +318,104 @@ def get_awardee_for_date(property_obj, effective_date):
         )
 
     return assignments.first().member
+
+
+@transaction.atomic
+def transfer_succession_assessment_balances(
+    succession,
+    *,
+    recorded_by,
+    apply=True,
+):
+    """Transfer outstanding assessment ledger balances from the previous
+    awardee to the successor awardee without altering original assessments,
+    payments, or prior ledger entries. Idempotent per (succession, assessment).
+    """
+    from assessments.models import Assessment
+
+    previous_member = succession.previous_assignment.member
+    successor_member = succession.successor_assignment.member
+    property_obj = succession.property
+
+    if previous_member.pk == successor_member.pk:
+        raise ValidationError(
+            'Previous and successor awardees must be different.'
+        )
+
+    assessments = Assessment.objects.filter(
+        property=property_obj,
+        status='VERIFIED',
+    ).select_related('category').order_by('pk')
+
+    transfers = []
+
+    for assessment in assessments:
+        out_key = f'SUCCESSION:{succession.pk}:ASSESSMENT:{assessment.pk}:OUT'
+        in_key = f'SUCCESSION:{succession.pk}:ASSESSMENT:{assessment.pk}:IN'
+
+        # Idempotency guard: never duplicate a transfer for the same succession.
+        if AccountLedgerEntry.objects.filter(source_key=out_key).exists():
+            continue
+
+        entries = AccountLedgerEntry.objects.filter(
+            property=property_obj,
+            awardee=previous_member,
+            assessment=assessment,
+        )
+
+        total_debits = entries.filter(entry_type='DEBIT').aggregate(
+            total=Sum('amount')
+        )['total'] or Decimal('0.00')
+
+        total_credits = entries.filter(entry_type='CREDIT').aggregate(
+            total=Sum('amount')
+        )['total'] or Decimal('0.00')
+
+        balance = total_debits - total_credits
+
+        if balance <= Decimal('0.00'):
+            continue
+
+        transfer_info = {
+            'assessment_id': assessment.pk,
+            'amount': balance,
+            'from_awardee_id': previous_member.pk,
+            'to_awardee_id': successor_member.pk,
+            'applied': bool(apply),
+        }
+
+        if apply:
+            out_entry = create_ledger_entry(
+                awardee=previous_member,
+                property_obj=property_obj,
+                category=assessment.category,
+                assessment=assessment,
+                entry_type='CREDIT',
+                source_type='ADJUSTMENT',
+                amount=balance,
+                effective_date=succession.effective_date,
+                source_key=out_key,
+                recorded_by=recorded_by,
+                description=f'Succession balance transfer to {successor_member}',
+                reference=f'SUCCESSION-{succession.pk}',
+            )
+            in_entry = create_ledger_entry(
+                awardee=successor_member,
+                property_obj=property_obj,
+                category=assessment.category,
+                assessment=assessment,
+                entry_type='DEBIT',
+                source_type='ADJUSTMENT',
+                amount=balance,
+                effective_date=succession.effective_date,
+                source_key=in_key,
+                recorded_by=recorded_by,
+                description=f'Succession balance transfer from {previous_member}',
+                reference=f'SUCCESSION-{succession.pk}',
+            )
+            transfer_info['out_entry_id'] = out_entry.pk
+            transfer_info['in_entry_id'] = in_entry.pk
+
+        transfers.append(transfer_info)
+
+    return transfers
