@@ -11,7 +11,13 @@
 
         <div>
             <h1>Registered Properties</h1>
-            <p>Total Properties: {{ total_properties }}</p>
+            <p>
+                {% if query or status or title_status %}
+                    Showing {{ matching_properties }} of {{ total_properties }} properties
+                {% else %}
+                    Total Properties: {{ total_properties }}
+                {% endif %}
+            </p>
         </div>
 
         <a href="{% url 'properties:create' %}" class="primary-button">
@@ -32,23 +38,35 @@
                 placeholder="Search block or lot..."
             >
 
-            <select name="status" class="form-control">
+            <select name="status" class="form-control" aria-label="Filter by occupancy status">
 
                 <option value="">All Occupancy Statuses</option>
 
-                <option value="OCCUPIED"
-                    {% if status == 'OCCUPIED' %}selected{% endif %}>
-                    Occupied
-                </option>
-
-                <option value="VACANT"
-                    {% if status == 'VACANT' %}selected{% endif %}>
-                    Vacant
-                </option>
+                {% for value, label in occupancy_choices %}
+                    <option value="{{ value }}" {% if status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
 
             </select>
 
-            <button class="secondary-button">Search</button>
+            <select name="title_status" class="form-control" aria-label="Filter by title status">
+
+                <option value="">All Title Statuses</option>
+
+                {% for value, label in title_status_choices %}
+                    <option value="{{ value }}" {% if title_status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <button type="submit" class="secondary-button">Search</button>
+
+            {% if query or status or title_status %}
+                <a href="{% url 'properties:list' %}" class="secondary-button">Clear</a>
+            {% endif %}
 
         </form>
 
@@ -96,7 +114,7 @@
                     {% empty %}
 
                         <tr>
-                            <td colspan="5">No properties found.</td>
+                            <td colspan="5" class="empty-message">No properties found.</td>
                         </tr>
 
                     {% endfor %}
@@ -112,7 +130,7 @@
         <nav class="pagination" aria-label="Property pages">
 
             {% if page_obj.has_previous %}
-                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&title_status={{ title_status|urlencode }}&page={{ page_obj.previous_page_number }}">
                     Previous
                 </a>
             {% endif %}
@@ -122,7 +140,7 @@
             </span>
 
             {% if page_obj.has_next %}
-                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&title_status={{ title_status|urlencode }}&page={{ page_obj.next_page_number }}">
                     Next
                 </a>
             {% endif %}

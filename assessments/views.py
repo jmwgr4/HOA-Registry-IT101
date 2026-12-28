@@ -10,7 +10,7 @@ from django.db import transaction
 from django.core.exceptions import ValidationError
 
 from payments.ledger_services import post_assessment_charge
-from .models import Assessment
+from .models import Assessment, AssessmentCategory
 from .forms import AssessmentForm
 from payments.services import get_assessment_total_paid,get_assessment_balance
 
@@ -24,6 +24,7 @@ def assessment_list(request):
 
     query = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
+    category_id = request.GET.get('category', '').strip()
 
     assessments = Assessment.objects.select_related(
         'property',
@@ -49,6 +50,13 @@ def assessment_list(request):
             status=status
         )
 
+    # Filter by category
+    if category_id.isdigit():
+
+        assessments = assessments.filter(
+            category_id=int(category_id)
+        )
+
     # Pagination
     paginator = Paginator(assessments, 10)
 
@@ -61,8 +69,11 @@ def assessment_list(request):
         'page_obj': page_obj,
         'query': query,
         'status': status,
+        'category_id': category_id,
+        'assessment_categories': AssessmentCategory.objects.all().order_by('name'),
         'total_assessments': Assessment.objects.count(),
         'matching_assessments': paginator.count,
+        'assessment_status_choices': Assessment.STATUS_CHOICES,
     }
 
     return render(

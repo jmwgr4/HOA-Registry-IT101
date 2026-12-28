@@ -35,7 +35,7 @@
         {% include "partials/favicon.html" with icon="🏠" %}
 
     {% endif %}
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=11">
 
     {% block extra_css %}{% endblock %}
 </head>
@@ -46,8 +46,10 @@
 
     <div class="app-shell">
 
+        <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
         <!-- SIDEBAR -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
 
             <div class="sidebar-brand">
                 <img
@@ -59,6 +61,12 @@
                     <h2>HOA System</h2>
                     <span>Management Portal</span>
                 </div>
+                <button
+                    type="button"
+                    class="sidebar-close"
+                    id="sidebar-close"
+                    aria-label="Close navigation menu"
+                >&times;</button>
             </div>
 
             <nav class="sidebar-navigation">
@@ -174,13 +182,27 @@
 
             <header class="topbar">
 
-                <h3>
-                    {% block page_heading %}
-                        HOA Management System
-                    {% endblock %}
-                </h3>
+                <div class="topbar-left">
+                    <button
+                        type="button"
+                        class="menu-toggle"
+                        id="menu-toggle"
+                        aria-label="Open navigation menu"
+                        aria-controls="app-sidebar"
+                        aria-expanded="false"
+                    >
+                        <span aria-hidden="true">&#9776;</span>
+                        <span class="menu-toggle-label">Menu</span>
+                    </button>
 
-                <span>
+                    <h3>
+                        {% block page_heading %}
+                            HOA Management System
+                        {% endblock %}
+                    </h3>
+                </div>
+
+                <span class="topbar-user">
                     {{ request.user.username }}
                 </span>
 
@@ -233,6 +255,57 @@
 
 {% endif %}
 
+
+{% if request.user.is_authenticated and request.user.is_staff %}
+<script>
+(function () {
+    var toggle = document.getElementById('menu-toggle');
+    var sidebar = document.getElementById('app-sidebar');
+    var closeBtn = document.getElementById('sidebar-close');
+    var backdrop = document.getElementById('sidebar-backdrop');
+    if (!toggle || !sidebar || !backdrop) return;
+
+    function setOpen(open) {
+        sidebar.classList.toggle('is-open', open);
+        backdrop.hidden = !open;
+        backdrop.classList.toggle('is-visible', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.classList.toggle('nav-open', open);
+    }
+
+    toggle.addEventListener('click', function () {
+        setOpen(!sidebar.classList.contains('is-open'));
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function () { setOpen(false); });
+    }
+
+    backdrop.addEventListener('click', function () { setOpen(false); });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth > 768 && sidebar.classList.contains('is-open')) {
+            setOpen(false);
+        }
+    });
+
+    document.querySelectorAll('.search-form select').forEach(function (select) {
+        select.addEventListener('change', function () {
+            if (select.form) {
+                select.form.submit();
+            }
+        });
+    });
+})();
+</script>
+{% endif %}
 
 {% block extra_js %}{% endblock %}
 

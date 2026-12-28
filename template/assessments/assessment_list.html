@@ -11,7 +11,13 @@
 
         <div>
             <h1>Assessments</h1>
-            <p>Total Records: {{ total_assessments }}</p>
+            <p>
+                {% if query or status or category_id %}
+                    Showing {{ matching_assessments }} of {{ total_assessments }} records
+                {% else %}
+                    Total Records: {{ total_assessments }}
+                {% endif %}
+            </p>
         </div>
 
         <a href="{% url 'assessments:create' %}" class="primary-button">
@@ -32,7 +38,22 @@
                 placeholder="Search assessment..."
             >
 
-            <select name="status" class="form-control">
+            <select name="category" class="form-control" aria-label="Filter by assessment category">
+
+                <option value="">All Categories</option>
+
+                {% for cat in assessment_categories %}
+
+                    <option value="{{ cat.pk }}"
+                        {% if category_id == cat.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ cat.name }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+            <select name="status" class="form-control" aria-label="Filter by assessment status">
 
                 <option value="">All Statuses</option>
 
@@ -47,7 +68,11 @@
 
             </select>
 
-            <button class="secondary-button">Search</button>
+            <button type="submit" class="secondary-button">Search</button>
+
+            {% if query or status or category_id %}
+                <a href="{% url 'assessments:list' %}" class="secondary-button">Clear</a>
+            {% endif %}
 
         </form>
 
@@ -104,7 +129,7 @@
                     {% empty %}
 
                         <tr>
-                            <td colspan="7">No assessments found.</td>
+                            <td colspan="7" class="empty-message">No assessments found.</td>
                         </tr>
 
                     {% endfor %}
@@ -120,15 +145,15 @@
         <nav class="pagination" aria-label="Assessment pages">
 
             {% if page_obj.has_previous %}
-                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&category={{ category_id|urlencode }}&page={{ page_obj.previous_page_number }}">
                     Previous
                 </a>
             {% endif %}
 
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
 
             {% if page_obj.has_next %}
-                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&category={{ category_id|urlencode }}&page={{ page_obj.next_page_number }}">
                     Next
                 </a>
             {% endif %}

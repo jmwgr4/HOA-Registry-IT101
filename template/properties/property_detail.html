@@ -9,12 +9,6 @@
 
     <section class="management-card detail-card">
 
-        {% if messages %}
-            {% for message in messages %}
-                <p>{{ message }}</p>
-            {% endfor %}
-        {% endif %}
-
         <header class="page-header">
 
             <div>
@@ -171,11 +165,11 @@
             </table>
         </div>
 
-        <br>
-
-        <a href="{% url 'properties:list' %}" class="secondary-button">
-            Back to Properties
-        </a>
+        <div class="page-return">
+            <a href="{% url 'properties:list' %}" class="secondary-button">
+                Back to Properties
+            </a>
+        </div>
 
     </section>
 

@@ -12,7 +12,13 @@
 
         <div>
             <h1>Registered Members</h1>
-            <p>Total Members: {{ total_members }}</p>
+            <p>
+                {% if query or status or assigned %}
+                    Showing {{ matching_members }} of {{ total_members }} members
+                {% else %}
+                    Total Members: {{ total_members }}
+                {% endif %}
+            </p>
         </div>
 
         <a href="{% url 'members:create' %}" class="primary-button">
@@ -33,11 +39,26 @@
                 value="{{ query }}"
             >
 
+            <select name="status" class="form-control" aria-label="Filter by member status">
+                <option value="">All Statuses</option>
+                {% for value, label in member_status_choices %}
+                    <option value="{{ value }}" {% if status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <select name="assigned" class="form-control" aria-label="Filter by property assignment">
+                <option value="">All Assignments</option>
+                <option value="assigned" {% if assigned == 'assigned' %}selected{% endif %}>Has Assigned Property</option>
+                <option value="unassigned" {% if assigned == 'unassigned' %}selected{% endif %}>No Assigned Property</option>
+            </select>
+
             <button type="submit" class="secondary-button">
                 Search
             </button>
 
-            {% if query %}
+            {% if query or status or assigned %}
                 <a href="{% url 'members:list' %}" class="secondary-button">
                     Clear
                 </a>
@@ -158,7 +179,7 @@
 
             {% if page_obj.has_previous %}
 
-                <a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&assigned={{ assigned|urlencode }}&page={{ page_obj.previous_page_number }}">
                     Previous
                 </a>
 
@@ -171,7 +192,7 @@
 
             {% if page_obj.has_next %}
 
-                <a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">
+                <a href="?q={{ query|urlencode }}&status={{ status|urlencode }}&assigned={{ assigned|urlencode }}&page={{ page_obj.next_page_number }}">
                     Next
                 </a>
 
