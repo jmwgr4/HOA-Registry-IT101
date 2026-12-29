@@ -8,8 +8,8 @@ The system replaces fragmented manual recordkeeping with one centralized, rule-e
 
 ## Project Objectives
 
-1. **Centralize HOA Records:** Maintain structured, searchable records for members, awardees, titled/untitled properties, structured residential addresses, occupants, and ownership succession.
-2. **Enforce Billing & Payment Accuracy:** Automate Registration Fee and Monthly Dues assessments using active category rates, verification and cancellation workflows, full cash payment validation, and automatic internal receipt generation.
+1. **Centralize HOA Records:** Maintain structured, searchable records for members, awardees, titled/untitled properties, structured residential addresses, household occupants, President-verified current heir designations, and ownership succession.
+2. **Enforce Billing & Payment Accuracy:** Automate fixed **Registration Fee** (PHP 100.00) and **Monthly Fee** (PHP 200.00) assessments, verification and cancellation workflows, full cash payment validation with actual-payer tracking, and automatic internal receipt generation.
 3. **Ensure Financial Governance & Role-Based Security:** Enforce officer roles (President, Vice President, Secretary, Treasurer, and Other Officer) and record all charges, collections, cancellations, approved adjustments, and completed refunds in an append-only financial ledger.
 4. **Apply Human-Computer Interaction (HCI) Principles:** Deliver an intuitive, accessible, error-resistant interface usable on both desktop computers and smartphones.
 5. **Streamline Administrative Reporting:** Provide Print, PDF, and Excel exports for 6 core reports plus 5 blank and auto-completed printable A4 PDF forms.
@@ -19,13 +19,13 @@ The system replaces fragmented manual recordkeeping with one centralized, rule-e
 ## Key Features
 
 - **Role-Based Access Control (RBAC):** Server-enforced permissions for President, Vice President, Secretary, Treasurer, and Other Officer accounts, plus per-user permission overrides managed in Django Administration.
-- **Member & Property Management:** Member registration with soft deactivation, structured address fields, titled property registry, awardee assignments, occupants, and succession records.
-- **Assessments & Verification:** Category-driven Registration Fee and Monthly Dues creation (`Pending` → `Verified` / `Rejected` / `Cancelled`), unposted draft deletion (President-only), and automatic ledger debit posting upon verification.
-- **Cash Payments & Internal Receipts:** Policy-validated full cash payments (registration fees must be fully paid before monthly dues are accepted), immutable confirmed payments, and automatic internal HOA receipt generation.
+- **Member & Property Management:** Member registration with soft deactivation, structured residential address fields, titled property registry with date fields, active assignment creation and editing, synced household occupants, President-verified **Current Heir** designation (single current heir per property), and formal **Awardee Succession** with unpaid balance transfer.
+- **Assessments & Verification:** Fixed **Registration Fee** (PHP 100.00) and **Monthly Fee** (PHP 200.00) assessment creation (`Pending` → `Verified` / `Rejected` / `Cancelled`), unposted draft deletion (President-only), and automatic ledger debit posting upon verification.
+- **Cash Payments & Internal Receipts:** Policy-validated full cash payments (Registration Fee must be fully paid before Monthly Fee payments are accepted), **Actual Payer** tracking (Awardee, Conjugal Co-Owner, or authorized Household Member), immutable confirmed payments, and automatic internal HOA receipt generation.
 - **Instant Search & Multi-Filter Bars:** Search bars paired with auto-submitting dropdown filters, live matching counts, and **Clear** resets across all 5 management lists:
   - **Members:** Lot Assignment (`All Members` / `Has Active Lot` / `No Active Lot`), Membership Status (`Active` / `Inactive`)
   - **Properties:** Occupancy Status (`Occupied` / `Vacant`), Title Status (`Not yet verified`, `Untitled`, `Title processing`, `Titled`)
-  - **Assessments:** Category (`Registration Fee`, `Monthly Dues`, etc.), Verification Status (`Pending`, `Verified`, `Rejected`, `Cancelled`, `Voided`)
+  - **Assessments:** Category (`Registration Fee`, `Monthly Fee`), Verification Status (`Pending`, `Verified`, `Rejected`, `Cancelled`, `Voided`)
   - **Payments:** Payment Method (`Cash`, `Other`), Status (`Confirmed`, `Voided`)
   - **Receipts:** Status (`Issued`, `Voided`)
 - **Financial Ledger & Reporting:** Append-only financial ledger, President-only versioned verification APIs, 6 Print/PDF/Excel reports, and a 5-form PDF Forms Library.
@@ -121,15 +121,19 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 python manage.py migrate
 ```
 
+This creates the local SQLite database tables and automatically seeds the two fixed assessment categories (**Registration Fee** – PHP 100.00 and **Monthly Fee** – PHP 200.00).
+
 ### 7. Create an administrator account
 
 ```powershell
 python manage.py createsuperuser
 ```
 
-### 8. Assign the initial President role
+### 8. Verify or change an account's HOA role (Optional)
 
-The default role for a newly created account is **Other Officer**. Django's `is_superuser` flag does not bypass HOA role permissions. After creating the initial administrator account, assign the President role once using the Django shell (replace the username):
+Newly created accounts default to the **President** role (`User.role = 'PRESIDENT'`). Note that Django's `is_superuser` flag does not bypass HOA role permissions—access is always controlled by the user's HOA `role` and any `UserPermissionOverride` records.
+
+If you need to verify or update an existing user's role manually via the Django shell (replace `YOUR_USERNAME` and role as needed):
 
 ```powershell
 python manage.py shell
@@ -139,7 +143,7 @@ python manage.py shell
 from django.contrib.auth import get_user_model
 User = get_user_model()
 user = User.objects.get(username='YOUR_USERNAME')
-user.role = 'PRESIDENT'
+user.role = 'PRESIDENT'  # or 'VICE_PRESIDENT', 'SECRETARY', 'TREASURER', 'OFFICER'
 user.is_staff = True
 user.save(update_fields=['role', 'is_staff'])
 ```
@@ -172,8 +176,8 @@ python manage.py test
 
 The system uses role-based permissions for President, Vice President, Secretary, Treasurer, and Other Officer accounts. Permissions are enforced in server-rendered views, REST API endpoints, transaction services, and administration screens; hiding a link is not treated as security.
 
-- **President:** Full HOA operational access, subject to audit safeguards.
-- **Vice President:** President-level operational permissions except assessment creation and deletion; may not manage or promote the President account.
+- **President:** Full HOA operational access (including President-verified current heir designation and awardee succession), subject to audit safeguards.
+- **Vice President:** President-level operational permissions except assessment creation/category creation/deletion, officer/permission administration, and heir designation (unless explicitly granted via permission override); may not manage or promote the President account.
 - **Secretary:** View/add members and view/add lot-list records; cannot assign lots.
 - **Treasurer:** View and record payments and view/generate internal receipts. Broad report access is not granted by default because the current report permission exposes both financial and operational/member reports. Confirmed payments cannot be directly edited or deleted.
 - **Other Officer:** Dashboard-only access by default. Additional permissions can be granted individually by authorized President/Vice President accounts.
@@ -208,7 +212,7 @@ Member records are deactivated rather than physically deleted. Lots with assignm
 7. Generate the internal HOA receipt automatically.
 8. Review the financial records and reports.
 
-Registration fees must be fully paid before monthly dues payments are accepted.
+Registration fees must be fully paid before Monthly Fee payments are accepted.
 
 ---
 
