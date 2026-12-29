@@ -13,38 +13,125 @@
         <div>
             <h1>Registered Members</h1>
             <p>Total Members: {{ total_members }}</p>
+            <p>Matching Records: {{ matching_members }}</p>
         </div>
 
+        {% if hoa_permissions.members.add_member %}
         <a href="{% url 'members:create' %}" class="primary-button">
             + Add Member
         </a>
+        {% endif %}
 
     </header>
-
 
     <section class="management-card">
 
         <form method="GET" class="search-form">
 
-            <input
-                type="text"
-                name="q"
-                placeholder="Search name, contact, or email..."
-                value="{{ query }}"
-            >
+            <div class="form-group">
+
+                <label for="member-search">
+                    Search Members
+                </label>
+
+                <input
+                    type="text"
+                    id="member-search"
+                    name="q"
+                    placeholder="Search name, contact, or email..."
+                    value="{{ query }}"
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="lot-filter">
+                    Lot Assignment
+                </label>
+
+                <select
+                    id="lot-filter"
+                    name="lot_status"
+                    class="form-control"
+                >
+
+                    <option
+                        value="all"
+                        {% if lot_status == "all" %}selected{% endif %}
+                    >
+                        All Members
+                    </option>
+
+                    <option
+                        value="has_lot"
+                        {% if lot_status == "has_lot" %}selected{% endif %}
+                    >
+                        Has Active Lot
+                    </option>
+
+                    <option
+                        value="no_lot"
+                        {% if lot_status == "no_lot" %}selected{% endif %}
+                    >
+                        No Active Lot
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="member-status-filter">
+                    Membership Status
+                </label>
+
+                <select
+                    id="member-status-filter"
+                    name="member_status"
+                    class="form-control"
+                >
+
+                    <option
+                        value="all"
+                        {% if member_status == "all" %}selected{% endif %}
+                    >
+                        All Statuses
+                    </option>
+
+                    <option
+                        value="ACTIVE"
+                        {% if member_status == "ACTIVE" %}selected{% endif %}
+                    >
+                        Active
+                    </option>
+
+                    <option
+                        value="INACTIVE"
+                        {% if member_status == "INACTIVE" %}selected{% endif %}
+                    >
+                        Inactive
+                    </option>
+
+                </select>
+
+            </div>
 
             <button type="submit" class="secondary-button">
-                Search
+                Apply Filters
             </button>
 
-            {% if query %}
-                <a href="{% url 'members:list' %}" class="secondary-button">
-                    Clear
+            {% if query or lot_status != "all" or member_status != "all" %}
+                <a
+                    href="{% url 'members:list' %}"
+                    class="secondary-button"
+                >
+                    Clear Filters
                 </a>
             {% endif %}
 
         </form>
-
 
         <div class="table-wrapper">
 
@@ -74,9 +161,9 @@
                             <td>
                                 <strong>
                                     <a href="{% url 'members:detail' member.pk %}">
-                                    {{ member.first_name }}
-                                    {{ member.middle_name }}
-                                    {{ member.last_name }}
+                                        {{ member.first_name }}
+                                        {{ member.middle_name }}
+                                        {{ member.last_name }}
                                     </a>
                                     {{ member.suffix }}
                                 </strong>
@@ -125,12 +212,16 @@
 
                             <td>
 
-                                <a
-                                    href="{% url 'members:update' member.pk %}"
-                                    class="edit-link"
-                                >
-                                    Edit
-                                </a>
+                                {% if hoa_permissions.members.change_member %}
+                                    <a
+                                        href="{% url 'members:update' member.pk %}"
+                                        class="edit-link"
+                                    >
+                                        Edit
+                                    </a>
+                                {% else %}
+                                    —
+                                {% endif %}
 
                             </td>
 
@@ -152,13 +243,13 @@
 
         </div>
 
-
         {% if page_obj.paginator.num_pages > 1 %}
+
         <nav class="pagination" aria-label="Member pages">
 
             {% if page_obj.has_previous %}
 
-                <a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                <a href="?q={{ query|urlencode }}&lot_status={{ lot_status }}&member_status={{ member_status }}&page={{ page_obj.previous_page_number }}">
                     Previous
                 </a>
 
@@ -171,13 +262,14 @@
 
             {% if page_obj.has_next %}
 
-                <a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">
+                <a href="?q={{ query|urlencode }}&lot_status={{ lot_status }}&member_status={{ member_status }}&page={{ page_obj.next_page_number }}">
                     Next
                 </a>
 
             {% endif %}
 
         </nav>
+
         {% endif %}
 
     </section>

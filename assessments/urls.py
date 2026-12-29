@@ -23,6 +23,11 @@ urlpatterns = [
 
     # Edit an assessment
     path(
+        '<int:pk>/delete/',
+        views.assessment_delete,
+        name='delete',
+    ),
+    path(
         '<int:pk>/edit/',
         views.assessment_update,
         name='update'

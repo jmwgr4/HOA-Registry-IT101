@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title|default:"Complete Awardee Succession" }}{% endblock %}
+{% block page_heading %}{{ page_title|default:"Complete Awardee Succession" }}{% endblock %}
+
+{% block content %}
+
+<div class="form-container">
+
+    <section class="management-card">
+
+        <h1>{{ page_title|default:"Complete Awardee Succession" }}</h1>
+
+        <p>
+            <strong>Property:</strong>
+            Block {{ property.block_number }} - Lot {{ property.lot_number }}
+        </p>
+
+        {% if current_heir %}
+            <div class="info-notice" role="status">
+                <strong>Current Designated Heir:</strong> {{ current_heir }}
+                ({{ current_heir.assignment.member.first_name }} {{ current_heir.assignment.member.last_name }}).
+            </div>
+        {% endif %}
+
+        <div class="warning-notice" role="note">
+            Completing awardee succession formally transitions the recognized HOA Awardee for this property.
+            Previous Awardee and Conjugal Co-Owner records remain preserved in history, remaining household occupants are retained,
+            and verified unpaid assessment balances on the previous Awardee are transferred to the successor without altering historical ledger records.
+        </div>
+
+        <form method="POST">
+
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="error-message" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+
+                <div class="form-group">
+
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
+
+                    {% for error in field.errors %}
+                        <p class="field-error">{{ error }}</p>
+                    {% endfor %}
+
+                </div>
+
+            {% endfor %}
+
+            <div class="form-actions">
+                <button type="submit" class="primary-button">
+                    {{ button_text|default:"Complete Succession" }}
+                </button>
+
+                <a href="{% url 'properties:detail' property.pk %}" class="secondary-button">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+
+    </section>
+
+</div>
+
+{% endblock %}

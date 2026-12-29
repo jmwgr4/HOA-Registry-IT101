@@ -63,21 +63,14 @@ class Assessment(models.Model):
         ('PENDING', 'Pending Verification'),
         ('VERIFIED', 'Verified'),
         ('REJECTED', 'Rejected'),
-        ('VOID', 'Voided'),
-    ]
+        ('CANCELLED', 'Cancelled'),
+        ('VOID', 'Voided (Legacy)'),
+]
 
     # Related records
-    property = models.ForeignKey(
-        Property,
-        on_delete=models.PROTECT,
-        related_name='assessments'
-    )
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='assessments')
 
-    category = models.ForeignKey(
-        AssessmentCategory,
-        on_delete=models.PROTECT,
-        related_name='assessments'
-    )
+    category = models.ForeignKey( AssessmentCategory, on_delete=models.PROTECT, related_name='assessments')
 
     # Financial Information
     amount = models.DecimalField(
@@ -91,24 +84,14 @@ class Assessment(models.Model):
     description = models.TextField()
 
     # Billing Period
-    period_start = models.DateField(
-        null=True,
-        blank=True
-    )
+    period_start = models.DateField( null=True, blank=True)
 
-    period_end = models.DateField(
-        null=True,
-        blank=True
-    )
+    period_end = models.DateField( null=True, blank=True)
 
     due_date = models.DateField()
 
     # Verification
-    status = models.CharField(
-        max_length=10,
-        choices=STATUS_CHOICES,
-        default='PENDING'
-    )
+    status = models.CharField( max_length=10, choices=STATUS_CHOICES,  default='PENDING')
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -126,10 +109,7 @@ class Assessment(models.Model):
         blank=True
     )
 
-    verified_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
+    verified_at = models.DateTimeField( null=True, blank=True)
 
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -139,17 +119,11 @@ class Assessment(models.Model):
         related_name='cancelled_assessments'
     )
 
-    cancelled_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
+    cancelled_at = models.DateTimeField( null=True, blank=True)
 
     cancellation_reason = models.TextField(blank=True)
 
-    cancellation_reference = models.CharField(
-        max_length=150,
-        blank=True
-    )
+    cancellation_reference = models.CharField(max_length=150, blank=True)
 
     verification_notes = models.TextField(blank=True)
 

@@ -165,7 +165,22 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
-Choose a unique demo username and strong password interactively. The default user role is OFFICER; after login to the deployed Django Admin, edit that user's **HOA Position → President** if this is your designated demo president. Create a separate staff officer if needed; do not grant all users superuser permissions.
+Choose a unique demo username and strong password interactively. The default role is **Other Officer**. Django's `is_superuser` flag does not bypass HOA role permissions. For the initial demo President only, assign the President role once through the Django shell (replace the username):
+
+```powershell
+python manage.py shell
+```
+
+```python
+from django.contrib.auth import get_user_model
+User = get_user_model()
+user = User.objects.get(username='YOUR_USERNAME')
+user.role = 'PRESIDENT'
+user.is_staff = True
+user.save(update_fields=['role', 'is_staff'])
+```
+
+After that, the President can create other officer accounts and manage individual permission overrides. A Vice President cannot assign or modify the President role/account. Do not grant superuser permissions to all officers.
 
 **After initialization, clear the environment variables before local SQLite testing:**
 

@@ -1,16 +1,29 @@
 from rest_framework import serializers
+
 from .models import Property
 
 
 class PropertySerializer(serializers.ModelSerializer):
 
+    formatted_address = serializers.ReadOnlyField()
+
     class Meta:
+
         model = Property
+
         fields = [
             'id',
             'block_number',
             'lot_number',
-            'address',
+
+            'address_house_number',
+            'address_street',
+            'address_purok',
+            'address_barangay',
+            'address_city',
+            'address_postal_code',
+            'formatted_address',
+
             'occupancy_status',
             'title_status',
             'title_date',
@@ -25,6 +38,7 @@ class PropertySerializer(serializers.ModelSerializer):
 
         read_only_fields = [
             'id',
+            'formatted_address',
             'created_at',
             'updated_at',
         ]
@@ -36,6 +50,7 @@ class PropertySerializer(serializers.ModelSerializer):
         return value.strip().upper()
 
     def validate(self, attrs):
+
         block_number = attrs.get(
             'block_number',
             self.instance.block_number if self.instance else ''

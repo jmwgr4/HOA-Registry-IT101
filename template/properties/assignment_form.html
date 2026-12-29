@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Assign Member{% endblock %}
-{% block page_heading %}Property Assignment{% endblock %}
+{% block title %}{{ page_title|default:"Assign Member" }}{% endblock %}
+{% block page_heading %}{{ page_title|default:"Property Assignment" }}{% endblock %}
 
 {% block content %}
 
@@ -9,16 +9,30 @@
 
     <section class="management-card">
 
-        <h1>Assign Member to Property</h1>
+        <h1>{{ page_title|default:"Assign Member to Property" }}</h1>
 
         <p>
             Block {{ property.block_number }}
             - Lot {{ property.lot_number }}
         </p>
 
+        {% if assignment %}
+            <p class="muted-text">
+                Editing active assignment for <strong>{{ assignment.member.first_name }} {{ assignment.member.last_name }}</strong>.
+            </p>
+        {% endif %}
+
         <form method="POST">
 
             {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="error-message" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
 
             {% for field in form %}
 
@@ -30,6 +44,10 @@
 
                     {{ field }}
 
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
+
                     {% for error in field.errors %}
                         <p class="field-error">{{ error }}</p>
                     {% endfor %}
@@ -38,13 +56,19 @@
 
             {% endfor %}
 
-            <button type="submit" class="primary-button">
-                Assign Member
-            </button>
+            <div class="form-actions">
+                <button type="submit" class="primary-button">
+                    {{ button_text|default:"Assign Member" }}
+                </button>
 
-            <a href="{% url 'properties:detail' property.pk %}" class="secondary-button">
-                Cancel
-            </a>
+                {% if hoa_permissions.properties.view_property %}
+                <a href="{% url 'properties:detail' property.pk %}" class="secondary-button">
+                    Cancel
+                </a>
+                {% else %}
+                <a href="{% url 'dashboard' %}" class="secondary-button">Cancel</a>
+                {% endif %}
+            </div>
 
         </form>
 

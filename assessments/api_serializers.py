@@ -3,7 +3,7 @@ from .models import Assessment, AssessmentCategory
 from properties.models import Property
 from payments.services import (get_assessment_total_paid, get_assessment_balance)
 from django.utils import timezone
-from decimal import Decimal
+
 from payments.ledger_services import post_assessment_charge
 from django.core.exceptions import ValidationError as DjangoValidationError
 from .policies import validate_assessment_rules
@@ -129,11 +129,3 @@ class AssessmentDecisionSerializer(serializers.Serializer):
 
     verification_notes = serializers.CharField(required=False, allow_blank=True, max_length=200)
 
-
-class AssessmentRateChangeSerializer(serializers.Serializer):
-
-    new_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
-
-    effective_date = serializers.DateField()
-
-    reason = serializers.CharField(max_length=1000)

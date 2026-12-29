@@ -172,13 +172,9 @@ def get_completed_record_sections(form_type, obj):
 
         return [
             ('Personal Information', [
-                ('Member ID', obj.pk),
-                ('Full Name', get_full_name(obj)),
-                ('Contact Number', obj.contact_number),
-                ('Email Address', obj.email),
-                ('Home Address', obj.address),
-                ('Member Status', obj.status),
-            ])
+                ('Member ID', obj.pk), ('Full Name', get_full_name(obj)),
+                ('Contact Number', obj.contact_number), ('Email Address', obj.email),
+                ('Address', obj.formatted_address), ('Member Status', obj.status),])
         ]
 
     if form_type == 'property':
@@ -188,7 +184,7 @@ def get_completed_record_sections(form_type, obj):
                 ('Property ID', obj.pk),
                 ('Block Number', obj.block_number),
                 ('Lot Number', obj.lot_number),
-                ('Address', obj.address),
+                ('Address', obj.formatted_address),
                 ('Occupancy Status', obj.occupancy_status),
                 ('Notes', obj.notes),
             ])

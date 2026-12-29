@@ -7,9 +7,9 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 
-from .models import Assessment, AssessmentCategory, AssessmentRateHistory
-from .api_serializers import AssessmentSerializer, AssessmentCategorySerializer, AssessmentDecisionSerializer, AssessmentRateChangeSerializer
-from accounts.permissions import IsStaffUser, IsPresident
+from .models import Assessment, AssessmentCategory
+from .api_serializers import AssessmentSerializer, AssessmentCategorySerializer, AssessmentDecisionSerializer
+from accounts.permissions import HasHOAPermission
 from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from payments.ledger_services import post_assessment_charge, post_assessment_cancellation
@@ -27,7 +27,11 @@ class AssessmentCategoryViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AssessmentCategorySerializer
 
     authentication_classes = [SessionAuthentication]
-    permission_classes = [IsStaffUser]
+    permission_classes = [HasHOAPermission]
+    permission_map = {
+        'list': 'assessments.view_assessment',
+        'retrieve': 'assessments.view_assessment',
+    }
 
     filter_backends = [filters.SearchFilter, filters.OrderingFilter,]
 
@@ -35,100 +39,30 @@ class AssessmentCategoryViewSet(viewsets.ReadOnlyModelViewSet):
     ordering_fields = ['name', 'default_amount',]
     ordering = ['name']
 
-    @action(detail=True, methods=['post'], url_path='change-rate', permission_classes=[IsPresident])
-    
-    def change_rate(self, request, pk=None):
-
-        serializer = AssessmentRateChangeSerializer(data=request.data)
-
-        serializer.is_valid(raise_exception=True)
-
-        new_amount = serializer.validated_data['new_amount']
-        effective_date = serializer.validated_data['effective_date']
-        reason = serializer.validated_data['reason'].strip()
-
-        if not reason:
-            return Response(
-                {'error': 'A reason for the rate change is required.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-    # For this provisional version, rate changes take effect immediately.
-        if effective_date != timezone.localdate():
-            return Response(
-                {
-                    'error': (
-                    'Rate changes must use today as their effective date '
-                    'until scheduled rate changes are implemented.'
-                )
-            },
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-        with transaction.atomic():
-
-            category = AssessmentCategory.objects.select_for_update().get(pk=pk, is_active=True)
-
-            code = (category.code.strip().lower().replace('_', '-'))
-
-            if code not in ['registration-fee', 'monthly-dues']:
-
-                return Response(
-                    {'error': 'This category cannot be changed.'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-        old_amount = category.default_amount
-
-        if old_amount == new_amount:
-            return Response(
-                {'error': 'The new rate matches the current rate.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        history = AssessmentRateHistory.objects.create(
-            category=category,
-            previous_amount=old_amount,
-            new_amount=new_amount,
-            effective_date=effective_date,
-            reason=reason,
-            changed_by=request.user
-        )
-
-        category.default_amount = new_amount
-
-        category.save(
-            update_fields=['default_amount']
-        )
-
-        return Response(
-        {
-            'message': 'Assessment rate updated successfully.',
-            'category': category.name,
-            'previous_amount': str(old_amount),
-            'new_amount': str(new_amount),
-            'effective_date': effective_date,
-            'history_id': history.pk
-        },
-        status=status.HTTP_200_OK
-    )
-
-    
-
-
-
 # ==========================================
 # ASSESSMENT API
 # ==========================================
 
-class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
 
     queryset = Assessment.objects.select_related('property', 'category', 'created_by', 'verified_by')
 
     serializer_class = AssessmentSerializer
 
     authentication_classes = [SessionAuthentication]
-    permission_classes = [IsStaffUser]
+    permission_classes = [HasHOAPermission]
+    permission_map = {
+        'list': 'assessments.view_assessment',
+        'retrieve': 'assessments.view_assessment',
+        'create': 'assessments.add_assessment',
+        'update': 'assessments.change_assessment',
+        'partial_update': 'assessments.change_assessment',
+        'verify': 'assessments.verify_assessment',
+        'reject': 'assessments.verify_assessment',
+        'resubmit': 'assessments.change_assessment',
+        'cancel': 'assessments.cancel_assessment',
+        'destroy': 'assessments.delete_assessment',
+    }
 
     filter_backends = [filters.SearchFilter, filters.OrderingFilter,]
 
@@ -138,7 +72,7 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
 
     ordering = ['-created_at']
 
-    http_method_names = ['get','post','put', 'patch', 'head', 'options',]
+    http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):
 
@@ -169,18 +103,10 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
 
         category_code = category.code.strip().lower().replace('_', '-')
 
-        if category_code not in ['registration-fee', 'monthly-dues',]:
+        if category_code not in ['registration-fee', 'monthly-fee']:
             raise ValidationError({'category': 'This assessment category is not currently allowed.'})
 
         serializer.save(amount=category.default_amount, created_by=self.request.user, status='PENDING')
-
-    def get_permissions(self):
-
-        if self.action in ['create', 'update', 'partial_update', 'verify', 'reject', 'resubmit', 'cancel',]:
-            return [IsPresident()]
-        
-
-        return [IsStaffUser()]
 
     # --------------------------------------
     # UPDATE ASSESSMENT
@@ -202,6 +128,21 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
             )
 
         return super().update(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        """Only unposted draft/rejected assessments may be permanently removed."""
+        from payments.models import AccountLedgerEntry, PaymentAllocation
+
+        if instance.status not in ['PENDING', 'REJECTED']:
+            raise ValidationError(
+                'Only pending or rejected unposted assessments can be deleted. '
+                'Verified financial records must be cancelled with a reason.'
+            )
+        if PaymentAllocation.objects.filter(assessment=instance).exists():
+            raise ValidationError('This assessment has a payment allocation and cannot be deleted.')
+        if AccountLedgerEntry.objects.filter(assessment=instance).exists():
+            raise ValidationError('This assessment has ledger history and cannot be deleted.')
+        instance.delete()
 
     # --------------------------------------
     # VERIFY ASSESSMENT
@@ -247,25 +188,21 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
 
         decision_serializer.is_valid(raise_exception=True)
 
-        notes = decision_serializer.validated_data.get('verification_notes', '').strip()
+        notes = decision_serializer.validated_data.get( 'verification_notes', '').strip()
 
         if not notes:
-            return Response(
-                {
-                    'error': 'Please provide a reason for rejection.'
-                },
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({'error': 'Please provide a reason for rejection.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
         with transaction.atomic():
 
             assessment = Assessment.objects.select_for_update().get(pk=current_assessment.pk)
 
             if assessment.status != 'PENDING':
-                return Response(
-                    {'error': 'Only pending assessments can be rejected.'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({ 'error': 'Only pending assessments can be rejected.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
             assessment.status = 'REJECTED'
             assessment.verified_by = request.user
@@ -273,21 +210,13 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
             assessment.verification_notes = notes
 
             assessment.save(
-                update_fields=[
-                    'status',
-                    'verified_by',
-                    'verified_at',
-                    'verification_notes',
-                    'updated_at',
-                ]
-            )
+                update_fields=[ 'status','verified_by', 'verified_at','verification_notes', 'updated_at',])
 
-            post_assessment_charge(assessment, request.user)
+        # IMPORTANT:
+        # A rejected assessment must NOT be posted
+        # to the financial ledger.
 
-        return Response(
-            self.get_serializer(assessment).data,
-            status=status.HTTP_200_OK
-        )
+        return Response(self.get_serializer(assessment).data,status=status.HTTP_200_OK)
 
     
 
@@ -341,60 +270,42 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
             status=status.HTTP_200_OK
         )
 
-    @action(detail=True, methods=['post'], url_path='cancel',permission_classes=[IsPresident])
+    @action( detail=True, methods=['post'], url_path='cancel', permission_classes=[HasHOAPermission])
 
     def cancel(self, request, pk=None):
 
         current_assessment = self.get_object()
 
         reason = request.data.get('reason', '').strip()
-
         reference = request.data.get('cancellation_reference','').strip()
 
         if not reason:
-            return Response(
-                {'error': 'A cancellation reason is required.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({'error': 'A cancellation reason is required.'},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
 
-            assessment = Assessment.objects.select_for_update().get(
-                pk=current_assessment.pk
-            )
+            assessment = Assessment.objects.select_for_update().get( pk=current_assessment.pk)
 
         if assessment.status in ['CANCELLED', 'VOID']:
-            return Response(
-                {'error': 'This assessment is already cancelled or voided.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({'error': 'This assessment is already cancelled or voided.'},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         if assessment.status not in [
             'PENDING',
             'REJECTED',
-            'VERIFIED'
-        ]:
+            'VERIFIED']:
             return Response(
-                {'error': 'This assessment cannot be cancelled.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+                {'error': 'This assessment cannot be cancelled.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # A verified assessment has already been posted
-        # as a financial debit.
         if assessment.status == 'VERIFIED':
 
             try:
-                post_assessment_cancellation(
-                    assessment,
-                    request.user,
-                    reason
-                )
+                post_assessment_cancellation( assessment, request.user, reason)
 
             except DjangoValidationError as error:
                 raise ValidationError(error.messages)
 
-        # Pending and rejected assessments have not yet
-        # generated a verified assessment charge.
         assessment.status = 'CANCELLED'
         assessment.cancelled_by = request.user
         assessment.cancelled_at = timezone.now()
@@ -412,7 +323,4 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
             ]
         )
 
-        return Response(
-            self.get_serializer(assessment).data,
-            status=status.HTTP_200_OK
-        )
+        return Response(self.get_serializer(assessment).data,status=status.HTTP_200_OK)

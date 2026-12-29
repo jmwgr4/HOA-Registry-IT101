@@ -4,7 +4,29 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from .models import Assessment, AssessmentCategory
-from properties.models import Property
+from properties.models import MembershipAssignment, Property
+
+
+class AwardeePropertyChoiceField(forms.ModelChoiceField):
+
+    def label_from_instance(self, obj):
+        assignment = (
+            MembershipAssignment.objects.filter(
+                property=obj,
+                relationship__in=['AWARDEE', 'OWNER'],
+                end_date__isnull=True,
+            )
+            .select_related('member')
+            .first()
+        )
+        awardee_name = (
+            f'{assignment.member.first_name} {assignment.member.last_name}'
+            if assignment
+            else 'No current Awardee'
+        )
+        return (
+            f'{awardee_name} - Block {obj.block_number} - Lot {obj.lot_number}'
+        )
 
 
 class AssessmentForm(forms.ModelForm):
@@ -39,11 +61,12 @@ class AssessmentForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['property'].queryset = (
-            Property.objects.all().order_by(
+        self.fields['property'] = AwardeePropertyChoiceField(
+            queryset=Property.objects.all().order_by(
                 'block_number',
-                'lot_number'
-            )
+                'lot_number',
+            ),
+            label='Awardee Name',
         )
 
         self.fields['category'].queryset = (

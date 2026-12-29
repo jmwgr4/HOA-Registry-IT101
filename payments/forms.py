@@ -7,9 +7,38 @@ from django.utils import timezone
 
 from assessments.models import Assessment
 from members.models import Member
-from properties.models import Occupant, MembershipAssignment
+from properties.models import MembershipAssignment
 
 from .policies import validate_cash_payment
+
+
+class PropertyAwareSelect(forms.Select):
+
+    property_ids = {}
+
+    def create_option(
+        self,
+        name,
+        value,
+        label,
+        selected,
+        index,
+        subindex=None,
+        attrs=None,
+    ):
+        option = super().create_option(
+            name,
+            value,
+            label,
+            selected,
+            index,
+            subindex=subindex,
+            attrs=attrs,
+        )
+        property_id = self.property_ids.get(str(value))
+        if property_id is not None:
+            option['attrs']['data-property-id'] = str(property_id)
+        return option
 
 
 class PaymentForm(forms.Form):
@@ -19,16 +48,18 @@ class PaymentForm(forms.Form):
         label='Awardee / Account Holder'
     )
 
-    paid_by_occupant = forms.ModelChoiceField(
-        queryset=Occupant.objects.none(),
+    family_member_paying = forms.ModelChoiceField(
+        queryset=MembershipAssignment.objects.none(),
         required=False,
         empty_label='Awardee is paying personally',
-        label='Family Member Paying (Optional)'
+        label='Family Member Paying (Optional)',
+        widget=PropertyAwareSelect,
     )
 
     assessment = forms.ModelChoiceField(
         queryset=Assessment.objects.none(),
-        label='Assessment to Pay'
+        label='Assessment to Pay',
+        widget=PropertyAwareSelect,
     )
 
     amount = forms.DecimalField(
@@ -88,7 +119,7 @@ class PaymentForm(forms.Form):
         )
 
         # Only verified assessments for titled properties.
-        self.fields['assessment'].queryset = (
+        assessment_qs = (
             Assessment.objects.filter(
                 status='VERIFIED',
                 property__title_status='TITLED'
@@ -97,20 +128,55 @@ class PaymentForm(forms.Form):
                 'category'
             ).order_by('-due_date')
         )
+        self.fields['assessment'].queryset = assessment_qs
+        self.fields['assessment'].widget.property_ids = dict(
+            (
+                str(pk),
+                property_id,
+            )
+            for pk, property_id in assessment_qs.values_list(
+                'pk',
+                'property_id',
+            )
+        )
 
-        # Only current family members authorized to pay.
-        self.fields['paid_by_occupant'].queryset = (
-            Occupant.objects.filter(
-                end_date__isnull=True,
-                is_family_member=True,
-                can_pay_dues=True
-            ).select_related(
-                'assignment',
-                'assignment__member',
-                'assignment__property'
-            ).order_by(
-                'last_name',
-                'first_name'
+        assignment_qs = MembershipAssignment.objects.filter(
+            end_date__isnull=True,
+            start_date__lte=today,
+            member__status='ACTIVE',
+        ).select_related('member', 'property')
+
+        assessment_id = None
+        if self.is_bound:
+            assessment_id = self.data.get('assessment')
+        elif self.initial.get('assessment'):
+            assessment_id = self.initial['assessment']
+
+        if assessment_id:
+            property_id = (
+                Assessment.objects.filter(pk=assessment_id)
+                .values_list('property_id', flat=True)
+                .first()
+            )
+            if property_id:
+                assignment_qs = assignment_qs.filter(
+                    property_id=property_id,
+                )
+
+        self.fields['family_member_paying'].queryset = assignment_qs.order_by(
+            'property__block_number',
+            'property__lot_number',
+            'member__last_name',
+            'member__first_name',
+        )
+        self.fields['family_member_paying'].widget.property_ids = dict(
+            (
+                str(pk),
+                property_id,
+            )
+            for pk, property_id in assignment_qs.values_list(
+                'pk',
+                'property_id',
             )
         )
 
@@ -126,7 +192,13 @@ class PaymentForm(forms.Form):
         payer = cleaned_data.get('payer')
         assessment = cleaned_data.get('assessment')
         amount = cleaned_data.get('amount')
-        occupant = cleaned_data.get('paid_by_occupant')
+        family_assignment = cleaned_data.get('family_member_paying')
+
+        actual_payer = (
+            family_assignment.member
+            if family_assignment
+            else payer
+        )
 
         if payer and assessment and amount is not None:
 
@@ -135,7 +207,7 @@ class PaymentForm(forms.Form):
                     payer=payer,
                     assessment=assessment,
                     amount=amount,
-                    paid_by_occupant=occupant
+                    actual_payer=actual_payer,
                 )
 
             except ValidationError as error:

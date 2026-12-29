@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+
+<div class="form-container">
+
+    <section class="management-card">
+
+        <h1>{{ page_title }}</h1>
+
+        <p>
+            <strong>Property:</strong>
+            Block {{ property.block_number }} - Lot {{ property.lot_number }}
+        </p>
+
+        <p>
+            <strong>Household Member / Occupant:</strong>
+            {{ occupant }}
+            ({{ occupant.assignment.get_relationship_display }} —
+            {{ occupant.assignment.member.first_name }} {{ occupant.assignment.member.last_name }})
+        </p>
+
+        <div class="warning-notice" role="alert">
+            {{ confirm_message }}
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <div class="form-actions">
+                <button type="submit" class="{{ button_class }}">
+                    {{ button_text }}
+                </button>
+
+                <a href="{% url 'properties:detail' property.pk %}" class="secondary-button">
+                    Cancel
+                </a>
+            </div>
+        </form>
+
+    </section>
+
+</div>
+
+{% endblock %}

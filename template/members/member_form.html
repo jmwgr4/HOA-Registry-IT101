@@ -12,8 +12,10 @@
 
         <h1>{{ page_title }}</h1>
 
+        <h2>Residential Address</h2>
         <p class="description">
-            Enter or update the member's information.
+            Enter the member's current residential address.
+            Fields may be left blank if they do not apply.
         </p>
 
         <form method="POST">
@@ -50,9 +52,11 @@
                     {{ button_text }}
                 </button>
 
-                <a href="{% url 'members:list' %}" class="secondary-button">
-                    Cancel
-                </a>
+                {% if hoa_permissions.members.view_member %}
+                <a href="{% url 'members:list' %}" class="secondary-button">Cancel</a>
+                {% else %}
+                <a href="{% url 'dashboard' %}" class="secondary-button">Cancel</a>
+                {% endif %}
 
             </div>
 

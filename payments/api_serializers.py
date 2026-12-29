@@ -24,6 +24,10 @@ class PaymentSerializer(serializers.ModelSerializer):
         queryset=Member.objects.filter(status='ACTIVE'),
     )
 
+    actual_payer = serializers.PrimaryKeyRelatedField(
+        queryset=Member.objects.filter(status='ACTIVE'),
+    )
+
     paid_by_occupant = serializers.PrimaryKeyRelatedField(
         queryset=Occupant.objects.filter(end_date__isnull=True),
         required=False,
@@ -40,6 +44,11 @@ class PaymentSerializer(serializers.ModelSerializer):
 
     payer_display = serializers.StringRelatedField(
         source='payer',
+        read_only=True,
+    )
+
+    actual_payer_display = serializers.StringRelatedField(
+        source='actual_payer',
         read_only=True,
     )
 
@@ -76,6 +85,8 @@ class PaymentSerializer(serializers.ModelSerializer):
             'property',
             'payer',
             'payer_display',
+            'actual_payer',
+            'actual_payer_display',
             'assessment',
             'paid_by_occupant',
             'paid_by_name',
@@ -139,10 +150,11 @@ class PaymentSerializer(serializers.ModelSerializer):
 
         assessment = attrs.get('assessment')
         payer = attrs.get('payer')
+        actual_payer = attrs.get('actual_payer')
         amount = attrs.get('amount')
         occupant = attrs.get('paid_by_occupant')
 
-        if not assessment or not payer or amount is None:
+        if not assessment or not payer or not actual_payer or amount is None:
             return attrs
 
         try:
@@ -150,6 +162,7 @@ class PaymentSerializer(serializers.ModelSerializer):
                 payer=payer,
                 assessment=assessment,
                 amount=amount,
+                actual_payer=actual_payer,
                 paid_by_occupant=occupant,
             )
 
@@ -175,6 +188,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         try:
             return record_cash_payment(
                 payer=validated_data['payer'],
+                actual_payer=validated_data['actual_payer'],
                 assessment=assessment,
                 amount=validated_data['amount'],
                 payment_date=validated_data['payment_date'],

@@ -13,12 +13,7 @@ ZERO = Decimal('0.00')
 
 
 def member_name(member):
-    parts = [
-        member.first_name,
-        member.middle_name,
-        member.last_name,
-        member.suffix,
-    ]
+    parts = [ member.first_name, member.middle_name, member.last_name,  member.suffix, ]
 
     return ' '.join(
         part.strip()
@@ -31,15 +26,9 @@ def get_confirmed_payment_totals():
 
     allocations = (
         PaymentAllocation.objects
-        .filter(payment__status='CONFIRMED')
-        .values('assessment_id')
-        .annotate(total=Sum('amount'))
-    )
+        .filter(payment__status='CONFIRMED').values('assessment_id').annotate(total=Sum('amount')) )
 
-    return {
-        item['assessment_id']: item['total']
-        for item in allocations
-    }
+    return { item['assessment_id']: item['total'] for item in allocations}
 
 
 # ==========================================
@@ -48,16 +37,9 @@ def get_confirmed_payment_totals():
 
 def get_property_register_report():
 
-    properties = Property.objects.all().order_by(
-        'block_number',
-        'lot_number'
-    )
+    properties = Property.objects.all().order_by( 'block_number',  'lot_number')
 
-    assignments = (
-        MembershipAssignment.objects
-        .filter(end_date__isnull=True)
-        .select_related('member', 'property')
-    )
+    assignments = ( MembershipAssignment.objects .filter(end_date__isnull=True) .select_related('member', 'property'))
 
     assignments_by_property = defaultdict(list)
 
@@ -98,7 +80,7 @@ def get_property_register_report():
                     '',
                     '',
                     '',
-                    property_obj.address or '',
+                    property_obj.formatted_address or '',
                 ]
             })
 
@@ -117,11 +99,11 @@ def get_property_register_report():
                     (
                         'Yes'
                         if assignment.is_primary_contact
-                        else 'No'
-                    ),
-                    property_obj.address or '',
+                        else 'No'),
+                    property_obj.formatted_address or '',
                 ]
             })
+
 
     return {
         'report_type': 'property-register',
@@ -129,16 +111,8 @@ def get_property_register_report():
         'date_filter': False,
         'columns': columns,
         'rows': rows,
-        'summary': [
-            {
-                'label': 'Total properties',
-                'value': properties.count()
-            },
-            {
-                'label': 'Active assignments',
-                'value': assignments.count()
-            }
-        ]
+        'summary': [ {'label': 'Total properties','value': properties.count()},
+                    {'label': 'Active assignments', 'value': assignments.count() }]
     }
 
 
@@ -148,12 +122,7 @@ def get_property_register_report():
 
 def get_assessment_register_report(start_date=None, end_date=None):
 
-    assessments = Assessment.objects.select_related(
-        'property',
-        'category',
-        'created_by',
-        'verified_by'
-    ).order_by('-due_date')
+    assessments = Assessment.objects.select_related( 'property', 'category', 'created_by', 'verified_by').order_by('-due_date')
 
     # These filters apply to the assessment due date.
     if start_date:

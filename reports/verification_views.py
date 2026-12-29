@@ -15,7 +15,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 
-from accounts.permissions import IsPresident, IsStaffUser
+from accounts.permissions import CanVerifyFinancialReport, CanViewReports
 
 from assessments.models import Assessment
 from payments.models import (
@@ -195,7 +195,7 @@ def _serialize_verification(record, include_snapshot=False):
 # ==========================================
 
 @api_view(['POST'])
-@permission_classes([IsPresident])
+@permission_classes([CanVerifyFinancialReport])
 def verify_financial_ledger_report(request):
 
     start_date = parse_date(
@@ -302,7 +302,7 @@ def verify_financial_ledger_report(request):
 # ==========================================
 
 @api_view(['GET'])
-@permission_classes([IsStaffUser])
+@permission_classes([CanViewReports])
 def financial_ledger_verification_list(request):
 
     records = FinancialReportVerification.objects.filter(
@@ -331,7 +331,7 @@ def financial_ledger_verification_list(request):
 # ==========================================
 
 @api_view(['GET'])
-@permission_classes([IsStaffUser])
+@permission_classes([CanViewReports])
 def financial_ledger_verification_detail(request, pk):
 
     record = get_object_or_404(

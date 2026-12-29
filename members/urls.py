@@ -17,5 +17,6 @@ urlpatterns = [
 
     # Edit a member
     path('<int:pk>/edit/', views.member_update,name='update'),
+    path('<int:pk>/deactivate/', views.member_deactivate, name='deactivate'),
     path('<int:pk>/', views.member_detail,name='detail'),
 ]

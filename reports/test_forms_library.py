@@ -14,7 +14,8 @@ class FormsLibraryTests(TestCase):
         self.officer = User.objects.create_user(
             username='forms_test_officer',
             password='test-password-123',
-            is_staff=True
+            is_staff=True,
+            role='PRESIDENT'
         )
 
         self.client.force_login(self.officer)
@@ -54,7 +55,7 @@ class FormsLibraryTests(TestCase):
             last_name='Member',
             email='test.member@example.com',
             contact_number='09170000001',
-            address='TEST DATA',
+            address_barangay='TEST DATA',
             status='ACTIVE'
         )
 

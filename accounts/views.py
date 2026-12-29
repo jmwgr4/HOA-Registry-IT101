@@ -1,12 +1,9 @@
 from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from accounts.permissions import hoa_permission_required
 
 
-@login_required
+@hoa_permission_required('accounts.access_dashboard')
 def dashboard(request):
 
-    if not request.user.is_staff:
-        raise PermissionDenied
 
     return render(request, 'accounts/dashboard.html')

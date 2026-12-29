@@ -13,6 +13,7 @@ from django.db.models.functions import Coalesce
 from assessments.models import Assessment
 
 from .services import generate_report
+from accounts.permissions import has_hoa_permission
 
 
 # API access restriction
@@ -27,8 +28,7 @@ def staff_api_required(view_func):
                 'error': 'Authentication required.'
             }, status=401)
 
-        if not request.user.is_staff:
-
+        if not has_hoa_permission(request.user, 'reports.view_reports'):
             return JsonResponse({
                 'error': 'You are not authorized to access this report.'
             }, status=403)

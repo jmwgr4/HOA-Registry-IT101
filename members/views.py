@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -9,10 +9,13 @@ from .models import Member
 from .forms import MemberForm
 
 from properties.models import MembershipAssignment
+from accounts.permissions import hoa_permission_required, has_hoa_permission
+from django.db.models import Q, Prefetch, Exists, OuterRef
 
 
 # View all members
-@login_required
+# View all members
+@hoa_permission_required('members.view_member')
 def member_list(request):
 
     if not request.user.is_staff:
@@ -20,22 +23,46 @@ def member_list(request):
 
     query = request.GET.get('q', '').strip()
 
-    # Retrieve members and their active property assignments
-    members = Member.objects.prefetch_related(
-
-        Prefetch(
-            'property_assignments',
-
-            queryset=MembershipAssignment.objects.filter(
-                end_date__isnull=True
-            ).select_related('property'),
-
-            to_attr='active_property_assignments'
-        )
-
+    lot_status = request.GET.get(
+        'lot_status',
+        'all'
     )
 
-    # Search functionality
+    member_status = request.GET.get(
+        'member_status',
+        'all'
+    )
+
+    # Validate filter values
+    if lot_status not in ['all', 'has_lot', 'no_lot']:
+        lot_status = 'all'
+
+    if member_status not in ['all', 'ACTIVE', 'INACTIVE']:
+        member_status = 'all'
+
+    # Find active assignments for each member.
+    # An assignment is active when end_date is NULL.
+    active_assignment_query = MembershipAssignment.objects.filter(
+        member_id=OuterRef('pk'),
+        end_date__isnull=True
+    )
+
+    members = Member.objects.annotate(
+        has_active_lot=Exists(active_assignment_query)
+    )
+
+    # Apply lot assignment filter
+    if lot_status == 'has_lot':
+        members = members.filter( has_active_lot=True)
+
+    elif lot_status == 'no_lot':
+        members = members.filter( has_active_lot=False)
+
+    # Apply membership status filter
+    if member_status != 'all':
+        members = members.filter(  status=member_status)
+
+    # Search members
     if query:
 
         members = members.filter(
@@ -44,36 +71,46 @@ def member_list(request):
             Q(middle_name__icontains=query) |
             Q(last_name__icontains=query) |
             Q(contact_number__icontains=query) |
-            Q(email__icontains=query)
+            Q(email__icontains=query) |
+            Q(address_purok__icontains=query) |
+            Q(address_barangay__icontains=query) |
+            Q(address_city__icontains=query) |
+            Q(address_postal_code__icontains=query)
 
         )
+
+    # Retrieve active assignments for display
+    members = members.prefetch_related(
+
+        Prefetch(
+            'property_assignments',
+
+            queryset=MembershipAssignment.objects.filter( end_date__isnull=True).select_related('property'),
+            to_attr='active_property_assignments'
+        )).order_by('last_name', 'first_name')
 
     # Pagination
     paginator = Paginator(members, 10)
 
-    page_obj = paginator.get_page(
-        request.GET.get('page')
-    )
+    page_obj = paginator.get_page( request.GET.get('page'))
 
     context = {
         'members': page_obj,
         'page_obj': page_obj,
+
         'query': query,
+        'lot_status': lot_status,
+        'member_status': member_status,
 
         'total_members': Member.objects.count(),
-
         'matching_members': paginator.count,
     }
 
-    return render(
-        request,
-        'members/member_list.html',
-        context
-    )
+    return render( request,'members/member_list.html', context)
 
 
 # Add a new member
-@login_required
+@hoa_permission_required('members.add_member')
 def member_create(request):
 
     if not request.user.is_staff:
@@ -92,7 +129,9 @@ def member_create(request):
                 f'{member.first_name} {member.last_name} added successfully.'
             )
 
-            return redirect('members:list')
+            if has_hoa_permission(request.user, 'members.view_member'):
+                return redirect('members:list')
+            return redirect('dashboard')
 
     else:
 
@@ -108,7 +147,7 @@ def member_create(request):
 
 
 # View individual member profile
-@login_required
+@hoa_permission_required('members.view_member')
 def member_detail(request, pk):
 
     if not request.user.is_staff:
@@ -130,7 +169,7 @@ def member_detail(request, pk):
 
 
 # Edit an existing member
-@login_required
+@hoa_permission_required('members.change_member')
 def member_update(request, pk):
 
     if not request.user.is_staff:
@@ -150,7 +189,9 @@ def member_update(request, pk):
                 f'{member.first_name} {member.last_name} updated successfully.'
             )
 
-            return redirect('members:list')
+            if has_hoa_permission(request.user, 'members.view_member'):
+                return redirect('members:list')
+            return redirect('dashboard')
 
     else:
         form = MemberForm(instance=member)
@@ -163,3 +204,18 @@ def member_update(request, pk):
     }
 
     return render(request,'members/member_form.html',context)
+
+@hoa_permission_required('members.deactivate_member')
+@require_POST
+def member_deactivate(request, pk):
+    """Deactivate a member without deleting linked historical records."""
+    member = get_object_or_404(Member, pk=pk)
+    if member.status == 'INACTIVE':
+        messages.info(request, 'This member is already inactive.')
+    else:
+        member.status = 'INACTIVE'
+        member.save(update_fields=['status', 'updated_at'])
+        messages.success(request, 'Member deactivated. Historical property and financial records were preserved.')
+    if has_hoa_permission(request.user, 'members.view_member'):
+        return redirect('members:detail', pk=member.pk)
+    return redirect('dashboard')

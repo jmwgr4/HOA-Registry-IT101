@@ -7,7 +7,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from accounts.permissions import IsStaffUser
+from accounts.permissions import HasHOAPermission
 
 from .models import Payment
 from .api_serializers import PaymentSerializer
@@ -25,6 +25,7 @@ class PaymentViewSet(
     queryset = Payment.objects.select_related(
         'property',
         'payer',
+        'actual_payer',
         'received_by',
         'voided_by'
     )
@@ -32,7 +33,14 @@ class PaymentViewSet(
     serializer_class = PaymentSerializer
 
     authentication_classes = [SessionAuthentication]
-    permission_classes = [IsStaffUser]
+    permission_classes = [HasHOAPermission]
+    permission_map = {
+        'list': 'payments.view_payment',
+        'retrieve': 'payments.view_payment',
+        # Recording a payment also creates an internal receipt atomically.
+        # Both independent permissions are therefore required.
+        'create': ('payments.record_payment', 'receipts.generate_receipt'),
+    }
 
     filter_backends = [
         filters.SearchFilter,
@@ -42,6 +50,8 @@ class PaymentViewSet(
     search_fields = [
         'payer__first_name',
         'payer__last_name',
+        'actual_payer__first_name',
+        'actual_payer__last_name',
         'property__block_number',
         'property__lot_number',
         'reference_number',

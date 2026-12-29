@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -61,7 +61,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
         self.property = Property.objects.create(
             block_number='ADJ-TEST',
             lot_number='001',
-            address='TEST DATA ONLY',
+            address_street='TEST DATA ONLY',
             occupancy_status='OCCUPIED',
             title_status='TITLED',
             title_date=today,
@@ -75,19 +75,14 @@ class FinancialAdjustmentWorkflowTests(TestCase):
             start_date=today,
         )
 
-        self.category = AssessmentCategory.objects.create(
-            code='registration-fee',
-            name='Registration Fee',
-            description='TEST DATA ONLY',
-            default_amount=Decimal('1000.00'),
-            frequency='ONE_TIME',
-            is_active=True,
-        )
+        self.category = AssessmentCategory.objects.get(code='registration-fee')
+        self.category.default_amount = Decimal('100.00')
+        self.category.save(update_fields=['default_amount'])
 
         self.assessment = Assessment.objects.create(
             property=self.property,
             category=self.category,
-            amount=Decimal('1000.00'),
+            amount=Decimal('100.00'),
             description='TEST DATA - Registration Fee',
             due_date=today,
             status='VERIFIED',
@@ -106,7 +101,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
         self.payment = record_cash_payment(
             payer=self.member,
             assessment=self.assessment,
-            amount=Decimal('1000.00'),
+            amount=Decimal('100.00'),
             payment_date=today,
             received_by=self.president,
             reference_number='ADJ-TEST-PAYMENT-001',
@@ -253,7 +248,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
     def test_refund_is_not_posted_when_created_or_approved(self):
 
         refund = self.create_refund(
-            Decimal('200.00')
+            Decimal('40.00')
         )
 
         self.assertEqual(refund.status, 'PENDING')
@@ -276,7 +271,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
     def test_refund_posts_only_after_actual_completion(self):
 
         refund = self.create_refund(
-            Decimal('200.00')
+            Decimal('40.00')
         )
 
         approve_financial_adjustment(
@@ -305,7 +300,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
 
         self.assertEqual(entry.source_type, 'REFUND')
         self.assertEqual(entry.entry_type, 'DEBIT')
-        self.assertEqual(entry.amount, Decimal('200.00'))
+        self.assertEqual(entry.amount, Decimal('40.00'))
 
         self.assertEqual(
             entry.reference,
@@ -315,19 +310,19 @@ class FinancialAdjustmentWorkflowTests(TestCase):
     def test_refund_cannot_exceed_original_payment(self):
 
         self.create_refund(
-            Decimal('700.00')
+            Decimal('70.00')
         )
 
         with self.assertRaises(ValidationError):
 
             self.create_refund(
-                Decimal('400.00')
+                Decimal('40.00')
             )
 
     def test_approved_refund_cannot_be_completed_twice(self):
 
         refund = self.create_refund(
-            Decimal('200.00')
+            Decimal('40.00')
         )
 
         approve_financial_adjustment(
@@ -364,7 +359,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
 
         adjustment = self.create_general_adjustment()
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(PermissionDenied):
 
             approve_financial_adjustment(
                 adjustment.pk,
@@ -378,7 +373,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
     def test_regular_officer_cannot_complete_refund(self):
 
         refund = self.create_refund(
-            Decimal('200.00')
+            Decimal('40.00')
         )
 
         approve_financial_adjustment(
@@ -386,7 +381,7 @@ class FinancialAdjustmentWorkflowTests(TestCase):
             self.president,
         )
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(PermissionDenied):
 
             complete_government_refund(
                 refund.pk,

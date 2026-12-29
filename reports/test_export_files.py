@@ -49,18 +49,18 @@ class ExportFileTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         User = get_user_model()
-        cls.staff = User.objects.create_user(username='demo_officer', is_staff=True)
+        cls.staff = User.objects.create_user(username='demo_officer', is_staff=True, role='PRESIDENT')
         cls.regular = User.objects.create_user(username='demo_regular')
-        cls.inactive = User.objects.create_user(username='demo_inactive', is_staff=True, is_active=False)
+        cls.inactive = User.objects.create_user(username='demo_inactive', is_staff=True, is_active=False, role='PRESIDENT')
         cls.member = Member.objects.create(first_name='Synthetic', last_name='Awardee',
                                            contact_number='09123456789', email='demo@example.test')
         cls.unrelated = Member.objects.create(first_name='Unrelated', last_name='Person')
         cls.prop = Property.objects.create(block_number='001', lot_number='009',
-                                           address='https://example.test/not-a-link',
+                                           address_street='https://example.test/not-a-link',
                                            title_status='TITLED')
         cls.assignment = MembershipAssignment.objects.create(member=cls.member, property=cls.prop,
                                                               is_primary_contact=True)
-        cls.category = AssessmentCategory.objects.create(code='registration-fee', name='Registration Fee')
+        cls.category = AssessmentCategory.objects.get(code='registration-fee')
         cls.assessment = Assessment.objects.create(property=cls.prop, category=cls.category,
                                                     description='=1+1', amount=Decimal('100.50'),
                                                     due_date=START, status='VERIFIED')
@@ -73,7 +73,7 @@ class ExportFileTests(TestCase):
         cls.payment = Payment.objects.create(property=cls.prop, payer=cls.member, amount=Decimal('100.50'),
                                              payment_date=START, received_by=cls.staff, reference_number='{=1+1}')
         PaymentAllocation.objects.create(payment=cls.payment, assessment=cls.assessment, amount=cls.payment.amount)
-        cls.receipt = issue_receipt(cls.payment)
+        cls.receipt = issue_receipt(cls.payment, issued_by=cls.staff)
         Payment.objects.create(property=cls.prop, payer=cls.member, amount=Decimal('12.00'),
                                payment_date=END, received_by=cls.staff, status='VOID')
         Payment.objects.create(property=cls.prop, payer=cls.member, amount=Decimal('10.00'),
@@ -268,7 +268,7 @@ class ExportFileTests(TestCase):
 
 class EmptyReportTests(TestCase):
     def test_empty_exports(self):
-        staff = get_user_model().objects.create_user(username='empty_staff', is_staff=True)
+        staff = get_user_model().objects.create_user(username='empty_staff', is_staff=True, role='PRESIDENT')
         self.client.force_login(staff)
         for slug in SLUGS:
             for kind in ('print', 'pdf', 'excel'):

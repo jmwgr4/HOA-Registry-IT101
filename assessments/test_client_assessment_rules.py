@@ -9,7 +9,8 @@ from rest_framework.test import APITestCase
 
 from properties.models import Property
 
-from assessments.models import AssessmentCategory
+from assessments.models import Assessment, AssessmentCategory
+from payments.models import AccountLedgerEntry
 
 
 class ClientAssessmentRulesTests(APITestCase):
@@ -43,23 +44,15 @@ class ClientAssessmentRulesTests(APITestCase):
             title_status='TITLED'
         )
 
-        self.registration_category = AssessmentCategory.objects.create(
-            code='registration-fee',
-            name='Registration Fee',
-            description='One-time registration fee',
-            default_amount=Decimal('1000.00'),
-            frequency='ONE_TIME',
-            is_active=True
+        self.registration_category = AssessmentCategory.objects.get(
+            code='registration-fee'
         )
+        self.registration_category.default_amount = Decimal('100.00')
+        self.registration_category.save(update_fields=['default_amount'])
 
-        self.monthly_category = AssessmentCategory.objects.create(
-            code='monthly-dues',
-            name='Monthly Dues',
-            description='Monthly association dues',
-            default_amount=Decimal('500.00'),
-            frequency='MONTHLY',
-            is_active=True
-        )
+        self.monthly_category = AssessmentCategory.objects.get(code='monthly-fee')
+        self.monthly_category.default_amount = Decimal('200.00')
+        self.monthly_category.save(update_fields=['default_amount'])
 
         self.period_start = date.today().replace(day=1)
 
@@ -99,7 +92,7 @@ class ClientAssessmentRulesTests(APITestCase):
 
         self.assertEqual(
             Decimal(response.data['amount']),
-            Decimal('1000.00')
+            Decimal('100.00')
         )
 
         self.assertEqual(
@@ -188,4 +181,54 @@ class ClientAssessmentRulesTests(APITestCase):
         self.assertEqual(
             response.status_code,
             status.HTTP_403_FORBIDDEN
+        )
+
+    def test_rejected_assessment_does_not_post_ledger_charge(self):
+
+    # Create an assessment.
+        create_response = self.client.post(
+            reverse('api-assessments-list'),
+            self.assessment_data(self.registration_category),
+            format='json'
+        )
+
+        self.assertEqual(
+            create_response.status_code,
+            status.HTTP_201_CREATED,
+            create_response.data
+        )
+
+        assessment_id = create_response.data['id']
+
+    # Reject the assessment.
+        reject_response = self.client.post(
+            reverse(
+                'api-assessments-reject',
+                kwargs={'pk': assessment_id}
+            ),
+            {
+                'verification_notes': 'Rejected for testing.'
+            },
+            format='json'
+        )
+
+        self.assertEqual(
+            reject_response.status_code,
+            status.HTTP_200_OK,
+            reject_response.data
+        )
+
+        assessment = Assessment.objects.get(pk=assessment_id)
+
+        self.assertEqual(
+            assessment.status,
+            'REJECTED'
+        )
+
+    # Rejected assessments must never produce a charge.
+        self.assertFalse(
+            AccountLedgerEntry.objects.filter(
+                assessment=assessment,
+                source_type='ASSESSMENT'
+            ).exists()
         )

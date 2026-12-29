@@ -25,9 +25,15 @@
 
             </div>
 
-            <a href="{% url 'members:update' member.pk %}" class="primary-button">
-                Edit Member
-            </a>
+            {% if hoa_permissions.members.change_member %}
+            <a href="{% url 'members:update' member.pk %}" class="primary-button">Edit Member</a>
+            {% endif %}
+            {% if hoa_permissions.members.deactivate_member and member.status == 'ACTIVE' %}
+            <form method="POST" action="{% url 'members:deactivate' member.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="danger-button">Deactivate Member</button>
+            </form>
+            {% endif %}
 
         </header>
 
@@ -39,7 +45,7 @@
         <p>Last Name: {{ member.last_name }}</p>
         <p>Contact: {{ member.contact_number|default:"—" }}</p>
         <p>Email: {{ member.email|default:"—" }}</p>
-        <p>Address: {{ member.address|default:"—" }}</p>
+        <p>Residential Address:{{ member.formatted_address }}</p>
         <p>Status: {{ member.get_status_display }}</p>
 
 

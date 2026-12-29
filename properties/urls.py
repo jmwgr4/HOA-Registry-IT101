@@ -42,11 +42,39 @@ urlpatterns = [
         name='assign'
     ),
 
+    # Edit an active assignment
+    path(
+        'assignments/<int:assignment_id>/edit/',
+        views.assignment_update,
+        name='edit_assignment'
+    ),
+
     # End an assignment
     path(
         'assignments/<int:assignment_id>/end/',
         views.assignment_end,
         name='end_assignment'
+    ),
+
+    # Designate current heir
+    path(
+        '<int:pk>/occupants/<int:occupant_id>/designate-heir/',
+        views.designate_heir,
+        name='designate_heir'
+    ),
+
+    # Remove current heir designation
+    path(
+        '<int:pk>/occupants/<int:occupant_id>/remove-heir/',
+        views.remove_heir,
+        name='remove_heir'
+    ),
+
+    # Complete awardee succession
+    path(
+        '<int:pk>/succession/',
+        views.record_succession,
+        name='record_succession'
     ),
 
 ]

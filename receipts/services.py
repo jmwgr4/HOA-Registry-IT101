@@ -2,9 +2,17 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from .models import Receipt
+from accounts.permissions import require_hoa_permission
 
 
-def issue_receipt(payment):
+def issue_receipt(payment, *, issued_by=None):
+    """Create or retrieve an internal receipt for a confirmed payment.
+
+    The current actor must explicitly hold receipt-generation permission.
+    """
+    if issued_by is None:
+        issued_by = payment.received_by
+    require_hoa_permission(issued_by, 'receipts.generate_receipt')
 
     # Only confirmed payments can receive receipts
     if payment.status != 'CONFIRMED':
@@ -14,7 +22,7 @@ def issue_receipt(payment):
         )
 
     # Prepare payer name
-    payer = payment.payer
+    payer = payment.actual_payer or payment.payer
 
     payer_name = " ".join(
         part for part in [
@@ -68,11 +76,11 @@ def issue_receipt(payment):
             ),
             
             'issued_by_name': (
-                payment.received_by.get_full_name()
-                or payment.received_by.username
+                issued_by.get_full_name()
+                or issued_by.username
             ),
 
-            'issued_by': payment.received_by,
+            'issued_by': issued_by,
 
             'status': 'ISSUED',
         }

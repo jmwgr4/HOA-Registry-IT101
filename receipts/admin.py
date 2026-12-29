@@ -1,4 +1,6 @@
 from django.contrib import admin
+
+from accounts.permissions import has_hoa_permission
 from .models import Receipt
 
 
@@ -29,6 +31,15 @@ class ReceiptAdmin(admin.ModelAdmin):
     readonly_fields = tuple(
         field.name for field in Receipt._meta.fields
     )
+
+    def has_module_permission(self, request):
+        return has_hoa_permission(request.user, 'receipts.view_receipt')
+
+    def has_view_permission(self, request, obj=None):
+        return has_hoa_permission(request.user, 'receipts.view_receipt')
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_add_permission(self, request):
         return False

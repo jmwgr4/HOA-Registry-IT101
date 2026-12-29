@@ -7,6 +7,7 @@ from xml.sax.saxutils import escape
 import xlsxwriter
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from accounts.permissions import has_hoa_permission
 from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from functools import wraps
@@ -20,8 +21,8 @@ def staff_report_required(view):
     @login_required(login_url='login')
     @wraps(view)
     def guarded(request, *args, **kwargs):
-        if not (request.user.is_active and request.user.is_staff):
-            raise PermissionDenied
+        if not has_hoa_permission(request.user, 'reports.view_reports'):
+            raise PermissionDenied('You do not have permission to view HOA reports.')
         return view(request, *args, **kwargs)
     return guarded
 

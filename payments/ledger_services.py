@@ -1,8 +1,9 @@
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.utils import timezone
-from django.db.models import Q
-from properties.models import MembershipAssignment
 
 from properties.models import MembershipAssignment
 
@@ -106,37 +107,61 @@ def post_payment_collection(payment, recorded_by):
     if payment.status != 'CONFIRMED':
         raise ValidationError('Only confirmed payments can be posted to the ledger.')
 
-    allocations = PaymentAllocation.objects.filter(payment = payment).select_related('assessment', 'assessment__category')
+    allocations = list(
+        PaymentAllocation.objects.filter(
+            payment=payment).select_related('assessment', 'assessment__category', 'assessment__property',))
 
-    if not allocations.exists():
-        raise ValidationError('A payment must have an assessment allocation.')
+    # Current HOA rules permit one full payment per assessment.
+    if len(allocations) != 1:
+        raise ValidationError('A payment must have exactly one assessment allocation.')
 
-    entries = []
+    allocation = allocations[0]
+    assessment = allocation.assessment
 
-    for allocation in allocations:
+    if assessment.status != 'VERIFIED':
+        raise ValidationError('Only verified assessments can receive payments.')
 
-        entries.append(
-            create_ledger_entry(
-                awardee=payment.payer,
-                property_obj=payment.property,
-                category=allocation.assessment.category,
-                assessment=allocation.assessment,
-                payment=payment,
-                entry_type='CREDIT',
-                source_type='PAYMENT',
-                amount=allocation.amount,
-                effective_date=payment.payment_date,
-                source_key=(
-                    f'PAYMENT:{payment.pk}:'
-                    f'ALLOCATION:{allocation.pk}'
-                ),
-                recorded_by=recorded_by,
-                description='Cash collection',
-                reference=payment.reference_number or ''
-            )
+    if payment.property_id != assessment.property_id:
+        raise ValidationError( 'Payment and assessment must belong to the same property.' )
+
+    if allocation.amount != payment.amount:
+        raise ValidationError( 'The payment allocation must equal the full payment amount.' )
+
+    # Find the original assessment debit.
+    original_charge = AccountLedgerEntry.objects.filter( source_key=f'ASSESSMENT:{assessment.pk}:CHARGE').first()
+
+    if not original_charge:
+        raise ValidationError(
+            'The original assessment charge is missing from the ledger.'
         )
 
-    return entries
+    if (
+        original_charge.entry_type != 'DEBIT'
+        or original_charge.source_type != 'ASSESSMENT'
+        or original_charge.assessment_id != assessment.pk
+        or original_charge.property_id != assessment.property_id
+        or original_charge.category_id != assessment.category_id
+        or original_charge.amount != assessment.amount
+    ):
+        raise ValidationError('The original assessment charge is inconsistent.')
+
+    return [
+        create_ledger_entry(
+            awardee=payment.payer,
+            property_obj=payment.property,
+            category=assessment.category,
+            assessment=assessment,
+            payment=payment,
+            entry_type='CREDIT',
+            source_type='PAYMENT',
+            amount=allocation.amount,
+            effective_date=payment.payment_date,
+            source_key=( f'PAYMENT:{payment.pk}:' f'ALLOCATION:{allocation.pk}'),
+            recorded_by=recorded_by,
+            description='Cash collection',
+            reference=payment.reference_number or ''
+        )
+    ]
 
 
 @transaction.atomic
@@ -288,3 +313,104 @@ def get_awardee_for_date(property_obj, effective_date):
         )
 
     return assignments.first().member
+
+
+@transaction.atomic
+def transfer_succession_assessment_balances(
+    succession,
+    *,
+    recorded_by,
+    apply=True,
+):
+    """Transfer outstanding assessment ledger balances from the previous
+    awardee to the successor awardee without altering original assessments,
+    payments, or prior ledger entries. Idempotent per (succession, assessment).
+    """
+    from assessments.models import Assessment
+
+    previous_member = succession.previous_assignment.member
+    successor_member = succession.successor_assignment.member
+    property_obj = succession.property
+
+    if previous_member.pk == successor_member.pk:
+        raise ValidationError(
+            'Previous and successor awardees must be different.'
+        )
+
+    assessments = Assessment.objects.filter(
+        property=property_obj,
+        status='VERIFIED',
+    ).select_related('category').order_by('pk')
+
+    transfers = []
+
+    for assessment in assessments:
+        out_key = f'SUCCESSION:{succession.pk}:ASSESSMENT:{assessment.pk}:OUT'
+        in_key = f'SUCCESSION:{succession.pk}:ASSESSMENT:{assessment.pk}:IN'
+
+        # Idempotency guard: never duplicate a transfer for the same succession.
+        if AccountLedgerEntry.objects.filter(source_key=out_key).exists():
+            continue
+
+        entries = AccountLedgerEntry.objects.filter(
+            property=property_obj,
+            awardee=previous_member,
+            assessment=assessment,
+        )
+
+        total_debits = entries.filter(entry_type='DEBIT').aggregate(
+            total=Sum('amount')
+        )['total'] or Decimal('0.00')
+
+        total_credits = entries.filter(entry_type='CREDIT').aggregate(
+            total=Sum('amount')
+        )['total'] or Decimal('0.00')
+
+        balance = total_debits - total_credits
+
+        if balance <= Decimal('0.00'):
+            continue
+
+        transfer_info = {
+            'assessment_id': assessment.pk,
+            'amount': balance,
+            'from_awardee_id': previous_member.pk,
+            'to_awardee_id': successor_member.pk,
+            'applied': bool(apply),
+        }
+
+        if apply:
+            out_entry = create_ledger_entry(
+                awardee=previous_member,
+                property_obj=property_obj,
+                category=assessment.category,
+                assessment=assessment,
+                entry_type='CREDIT',
+                source_type='ADJUSTMENT',
+                amount=balance,
+                effective_date=succession.effective_date,
+                source_key=out_key,
+                recorded_by=recorded_by,
+                description=f'Succession balance transfer to {successor_member}',
+                reference=f'SUCCESSION-{succession.pk}',
+            )
+            in_entry = create_ledger_entry(
+                awardee=successor_member,
+                property_obj=property_obj,
+                category=assessment.category,
+                assessment=assessment,
+                entry_type='DEBIT',
+                source_type='ADJUSTMENT',
+                amount=balance,
+                effective_date=succession.effective_date,
+                source_key=in_key,
+                recorded_by=recorded_by,
+                description=f'Succession balance transfer from {previous_member}',
+                reference=f'SUCCESSION-{succession.pk}',
+            )
+            transfer_info['out_entry_id'] = out_entry.pk
+            transfer_info['in_entry_id'] = in_entry.pk
+
+        transfers.append(transfer_info)
+
+    return transfers

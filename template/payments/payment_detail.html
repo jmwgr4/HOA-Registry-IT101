@@ -21,13 +21,14 @@
         </p>
 
         <p>
-            Paid By:
-            {{ payment.paid_by_name|default:payment.payer }}
+            Actual Payer:
+            {{ payment.actual_payer.first_name }}
+            {{ payment.actual_payer.last_name }}
         </p>
 
         <p>
             Relationship:
-            {{ payment.paid_by_relationship|default:"Awardee" }}
+            {{ payment.paid_by_relationship|default:"Member" }}
         </p>
 
         <p>

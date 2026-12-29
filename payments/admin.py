@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from accounts.permissions import has_hoa_permission
+
 from .models import Payment, PaymentAllocation, AccountLedgerEntry, FinancialAdjustment
 
 
@@ -31,10 +33,22 @@ class PaymentAdmin(admin.ModelAdmin):
         'payment_date',
     )
 
-    readonly_fields = (
-        'created_at',
-        'voided_at',
-    )
+    readonly_fields = tuple(field.name for field in Payment._meta.fields)
+
+    def has_module_permission(self, request):
+        return has_hoa_permission(request.user, 'payments.view_payment')
+
+    def has_view_permission(self, request, obj=None):
+        return has_hoa_permission(request.user, 'payments.view_payment')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(PaymentAllocation)
@@ -52,9 +66,22 @@ class PaymentAllocationAdmin(admin.ModelAdmin):
         'payment__payer__last_name',
     )
 
-    readonly_fields = (
-        'created_at',
-    )
+    readonly_fields = tuple(field.name for field in PaymentAllocation._meta.fields)
+
+    def has_module_permission(self, request):
+        return has_hoa_permission(request.user, 'payments.view_payment')
+
+    def has_view_permission(self, request, obj=None):
+        return has_hoa_permission(request.user, 'payments.view_payment')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 @admin.register(AccountLedgerEntry)
 class AccountLedgerEntryAdmin(admin.ModelAdmin):
@@ -85,6 +112,12 @@ class AccountLedgerEntryAdmin(admin.ModelAdmin):
         for field in AccountLedgerEntry._meta.fields
     )
 
+    def has_module_permission(self, request):
+        return has_hoa_permission(request.user, 'reports.view_reports')
+
+    def has_view_permission(self, request, obj=None):
+        return has_hoa_permission(request.user, 'reports.view_reports')
+
     def has_add_permission(self, request):
         return False
 
@@ -113,3 +146,19 @@ class FinancialAdjustmentAdmin(admin.ModelAdmin):
         'entry_type',
         'status',
     )
+    readonly_fields = tuple(field.name for field in FinancialAdjustment._meta.fields)
+
+    def has_module_permission(self, request):
+        return has_hoa_permission(request.user, 'payments.manage_financial_adjustments')
+
+    def has_view_permission(self, request, obj=None):
+        return has_hoa_permission(request.user, 'payments.manage_financial_adjustments')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

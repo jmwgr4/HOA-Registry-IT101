@@ -84,59 +84,46 @@
 
         <hr>
 
-        {% if assessment.status == 'PENDING' %}
-
+        {% if assessment.status == 'PENDING' and hoa_permissions.assessments.verify_assessment %}
             <h3>Assessment Verification</h3>
-
-            <form
-                method="POST"
-                action="{% url 'assessments:verify' assessment.pk %}"
-            >
+            <form method="POST" action="{% url 'assessments:verify' assessment.pk %}" class="review-form">
                 {% csrf_token %}
-
-                <label>Verification Notes (Optional)</label>
-
-                <textarea
-                    name="verification_notes"
-                    rows="3"
-                    class="form-control"
-                ></textarea>
-
-                <button type="submit" class="primary-button">
-                    Verify Assessment
-                </button>
+                <div class="form-group">
+                    <label for="verify-notes">Verification Notes (Optional)</label>
+                    <textarea id="verify-notes" name="verification_notes" rows="3" class="form-control"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="primary-button">Verify Assessment</button>
+                </div>
             </form>
-
             <hr>
-
-            <form
-                method="POST"
-                action="{% url 'assessments:reject' assessment.pk %}"
-            >
+            <form method="POST" action="{% url 'assessments:reject' assessment.pk %}" class="review-form">
                 {% csrf_token %}
-
-                <label>Reason for Rejection (Required)</label>
-
-                <textarea
-                    name="verification_notes"
-                    rows="3"
-                    required
-                    class="form-control"
-                ></textarea>
-
-                <button type="submit" class="danger-button">
-                    Reject Assessment
-                </button>
+                <div class="form-group">
+                    <label for="reject-notes">Reason for Rejection (Required)</label>
+                    <textarea id="reject-notes" name="verification_notes" rows="3" required class="form-control"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="danger-button">Reject Assessment</button>
+                </div>
             </form>
-
         {% endif %}
 
-        {% if assessment.status == 'PENDING' or assessment.status == 'REJECTED' %}
-            <hr>
-
-            <a href="{% url 'assessments:update' assessment.pk %}" class="primary-button">
-                Edit Assessment
-            </a>
+        {% if hoa_permissions.assessments.change_assessment or hoa_permissions.assessments.delete_assessment %}
+            {% if assessment.status == 'PENDING' or assessment.status == 'REJECTED' %}
+                <hr>
+                <div class="form-actions">
+                    {% if hoa_permissions.assessments.change_assessment %}
+                        <a href="{% url 'assessments:update' assessment.pk %}" class="primary-button">Edit Assessment</a>
+                    {% endif %}
+                    {% if hoa_permissions.assessments.delete_assessment %}
+                        <form method="POST" action="{% url 'assessments:delete' assessment.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="danger-button">Delete Unposted Draft</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
         {% endif %}
 
         <hr>

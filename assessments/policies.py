@@ -5,17 +5,16 @@ from .models import Assessment
 
 ALLOWED_ASSESSMENT_CATEGORIES = {
     'registration-fee': 'ONE_TIME',
-    'monthly-dues': 'MONTHLY',
+    'monthly-fee': 'MONTHLY',
 }
 
 
 def normalize_category_code(code):
 
-    return (
-        code.strip()
-        .lower()
-        .replace('_', '-')
-    )
+    normalized = code.strip().lower().replace('_', '-')
+    if normalized == 'monthly-dues':
+        return 'monthly-fee'
+    return normalized
 
 
 def validate_assessment_rules(
@@ -43,7 +42,7 @@ def validate_assessment_rules(
 
     if code not in ALLOWED_ASSESSMENT_CATEGORIES:
         raise ValidationError(
-            'Only Registration Fee and Monthly Dues are currently allowed.'
+            'Only Registration Fee and Monthly Fee are currently allowed.'
         )
 
     # 4. Verify that the category frequency matches its purpose.
@@ -55,11 +54,11 @@ def validate_assessment_rules(
         )
 
     # 5. Monthly assessments need a valid period.
-    if code == 'monthly-dues':
+    if code == 'monthly-fee':
 
         if not period_start or not period_end:
             raise ValidationError(
-                'Monthly dues require a start date and end date.'
+                'Monthly Fee requires a start date and end date.'
             )
 
         if (
@@ -78,22 +77,17 @@ def validate_assessment_rules(
             category__code__in=[
                 'registration-fee',
                 'registration_fee',
-            ]
-        ).exclude(
-            status='CANCELLED'
-        )
+            ]).exclude(status__in=['CANCELLED', 'VOID'])
 
         if instance:
             existing = existing.exclude(pk=instance.pk)
 
         if existing.exists():
-            raise ValidationError(
-                'A registration fee assessment already exists for this property.'
-            )
+            raise ValidationError( 'A registration fee assessment already exists for this property.')
 
     # 7. Prevent duplicate monthly assessments for the same property
     # and calendar month.
-    if code == 'monthly-dues':
+    if code == 'monthly-fee':
 
         existing = Assessment.objects.filter(
             property=property_obj,
@@ -109,5 +103,5 @@ def validate_assessment_rules(
 
         if existing.exists():
             raise ValidationError(
-                'Monthly dues have already been assessed for this property and period.'
+                'Monthly Fee has already been assessed for this property and period.'
             )

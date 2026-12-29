@@ -1,7 +1,7 @@
 from rest_framework import viewsets, filters
 from rest_framework.authentication import SessionAuthentication
 
-from accounts.permissions import IsStaffUser
+from accounts.permissions import HasHOAPermission
 
 from .models import Receipt
 from .api_serializers import ReceiptSerializer
@@ -17,7 +17,11 @@ class ReceiptViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ReceiptSerializer
 
     authentication_classes = [SessionAuthentication]
-    permission_classes = [IsStaffUser]
+    permission_classes = [HasHOAPermission]
+    permission_map = {
+        'list': 'receipts.view_receipt',
+        'retrieve': 'receipts.view_receipt',
+    }
 
     filter_backends = [
         filters.SearchFilter,

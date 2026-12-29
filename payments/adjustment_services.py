@@ -2,6 +2,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.permissions import require_hoa_permission
+
 from .models import FinancialAdjustment
 from .ledger_services import post_financial_adjustment
 
@@ -12,34 +14,19 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from .models import (
-    AccountLedgerEntry,
-    FinancialAdjustment,
-    Payment,
-)
-
-from .ledger_services import post_financial_adjustment
+from .models import ( AccountLedgerEntry, FinancialAdjustment, Payment,)
 
 
-REFUND_RESERVED_STATUSES = [
-    'PENDING',
-    'APPROVED',
-    'COMPLETED',
-]
+
+from .ledger_services import (post_financial_adjustment, get_awardee_for_date,)
+
+REFUND_RESERVED_STATUSES = ['PENDING', 'APPROVED', 'COMPLETED',]
 
 
-def _require_president(user):
-    """Only an authenticated staff President may manage adjustments."""
+def _require_financial_adjustment_permission(user):
+    """Require the explicit financial-adjustment permission."""
 
-    if not (
-        user
-        and user.is_authenticated
-        and user.is_staff
-        and getattr(user, 'role', None) == 'PRESIDENT'
-    ):
-        raise ValidationError(
-            'Only the HOA President may perform this operation.'
-        )
+    require_hoa_permission(user, 'payments.manage_financial_adjustments')
 
 
 def _get_original_payment_entry(payment):
@@ -71,9 +58,7 @@ def _get_original_payment_entry(payment):
     property_ids = {entry.property_id for entry in entries}
 
     if len(awardee_ids) != 1 or len(property_ids) != 1:
-        raise ValidationError(
-            'The payment has inconsistent ledger ownership records.'
-        )
+        raise ValidationError('The payment has inconsistent ledger ownership records.')
 
     collected = sum(
         (entry.amount for entry in entries),
@@ -81,9 +66,7 @@ def _get_original_payment_entry(payment):
     )
 
     if collected != payment.amount:
-        raise ValidationError(
-            'The payment ledger total does not match the confirmed payment.'
-        )
+        raise ValidationError('The payment ledger total does not match the confirmed payment.')
 
     return entries[0]
 
@@ -99,41 +82,27 @@ def _validate_refund_capacity(adjustment):
     )
 
     if payment.status != 'CONFIRMED':
-        raise ValidationError(
-            'Only confirmed payments can be refunded.'
-        )
+        raise ValidationError('Only confirmed payments can be refunded.')
 
     original_entry = _get_original_payment_entry(payment)
 
     if adjustment.entry_type != 'DEBIT':
-        raise ValidationError(
-            'A government refund must be recorded as a debit.'
-        )
+        raise ValidationError('A government refund must be recorded as a debit.')
 
     if not adjustment.authority_reference.strip():
-        raise ValidationError(
-            'A City Government authorization reference is required.'
-        )
+        raise ValidationError('A City Government authorization reference is required.')
 
     if adjustment.property_id != original_entry.property_id:
-        raise ValidationError(
-            'The refund property does not match the original payment.'
-        )
+        raise ValidationError('The refund property does not match the original payment.')
 
     if adjustment.awardee_id != original_entry.awardee_id:
-        raise ValidationError(
-            'The refund awardee does not match the original financial account.'
-        )
+        raise ValidationError('The refund awardee does not match the original financial account.' )
 
     previous_refunds = FinancialAdjustment.objects.filter(
         payment=payment,
         kind='REFUND',
-        status__in=REFUND_RESERVED_STATUSES,
-    ).exclude(
-        pk=adjustment.pk
-    ).aggregate(
-        total=Sum('amount')
-    )['total'] or Decimal('0.00')
+        status__in=REFUND_RESERVED_STATUSES,).exclude(pk=adjustment.pk).aggregate(
+        total=Sum('amount'))['total'] or Decimal('0.00')
 
     available_amount = payment.amount - previous_refunds
 
@@ -202,6 +171,60 @@ def _validate_adjustment_links(adjustment):
                 'An opening balance must not reference a new assessment.'
             )
 
+    # Refund ownership is derived from the original payment.
+    # General adjustments and opening balances must be linked
+    # to the awardee responsible for the property on the
+    # adjustment's effective date.
+
+    if adjustment.kind != 'REFUND':
+
+        if adjustment.assessment_id:
+
+            original_charge = AccountLedgerEntry.objects.filter(
+                source_key=(
+                    f'ASSESSMENT:{adjustment.assessment_id}:CHARGE'
+                )
+            ).first()
+
+            if not original_charge:
+                raise ValidationError(
+                    'The linked assessment has no original ledger charge.'
+                )
+
+            if original_charge.property_id != adjustment.property_id:
+                raise ValidationError(
+                    'The adjustment property does not match the '
+                    'original assessment charge.'
+                )
+
+            if original_charge.awardee_id != adjustment.awardee_id:
+                raise ValidationError(
+                    'The adjustment awardee does not match the '
+                    'original assessment account.'
+                )
+
+        else:
+
+            try:
+
+                historical_awardee = get_awardee_for_date(
+                    adjustment.property,
+                    adjustment.effective_date,
+                )
+
+            except ValidationError:
+                raise ValidationError(
+                    'The awardee responsible for this property on '
+                    'the adjustment date could not be identified. '
+                    'Manual review is required.'
+                )
+
+            if historical_awardee.pk != adjustment.awardee_id:
+                raise ValidationError(
+                    'The selected awardee does not match the '
+                    'historical property assignment.'
+                )
+
 
 @transaction.atomic
 def create_financial_adjustment(
@@ -221,7 +244,7 @@ def create_financial_adjustment(
 ):
     """Create a pending adjustment without posting a ledger entry."""
 
-    _require_president(requested_by)
+    _require_financial_adjustment_permission(requested_by)
 
     if kind not in ['GENERAL', 'REFUND', 'OPENING_BALANCE']:
         raise ValidationError(
@@ -301,7 +324,7 @@ def create_financial_adjustment(
 def approve_financial_adjustment(adjustment_id, approved_by):
     """Approve an adjustment and post it when its type allows posting."""
 
-    _require_president(approved_by)
+    _require_financial_adjustment_permission(approved_by)
 
     adjustment = FinancialAdjustment.objects.select_for_update().get(
         pk=adjustment_id
@@ -345,7 +368,7 @@ def reject_financial_adjustment(
 ):
     """Reject a pending adjustment and preserve the rejection history."""
 
-    _require_president(rejected_by)
+    _require_financial_adjustment_permission(rejected_by)
 
     if not rejection_reason or not rejection_reason.strip():
         raise ValidationError(
@@ -389,7 +412,7 @@ def complete_government_refund(
     This function does not initiate or send money.
     """
 
-    _require_president(completed_by)
+    _require_financial_adjustment_permission(completed_by)
 
     if not completion_reference or not completion_reference.strip():
         raise ValidationError(

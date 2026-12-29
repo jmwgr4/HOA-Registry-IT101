@@ -15,6 +15,7 @@ from payments.ledger_services import (
     post_payment_collection,
 )
 from payments.models import AccountLedgerEntry, Payment, PaymentAllocation
+from payments.policies import validate_cash_payment
 from payments.services import get_assessment_balance
 from properties.models import MembershipAssignment, Occupant, Property
 from receipts.models import Receipt
@@ -51,14 +52,14 @@ class FinancialWorkflowTests(APITestCase):
             last_name='Test Awardee',
             email='john.test@example.com',
             contact_number='09170000001',
-            address='TEST DATA',
+            address_barangay='TEST DATA',
             status='ACTIVE',
         )
 
         self.property = Property.objects.create(
             block_number='TEST',
             lot_number='001',
-            address='TEST DATA',
+            address_street='TEST DATA',
             occupancy_status='OCCUPIED',
             title_status='TITLED',
             title_date=timezone.localdate(),
@@ -73,6 +74,19 @@ class FinancialWorkflowTests(APITestCase):
             notes='TEST DATA',
         )
 
+        self.co_owner = Member.objects.create(
+            first_name='Co',
+            last_name='Owner',
+            email='co.owner@example.com',
+            status='ACTIVE',
+        )
+        self.co_owner_assignment = MembershipAssignment.objects.create(
+            member=self.co_owner,
+            property=self.property,
+            relationship='CO_OWNER',
+            start_date=self.assignment.start_date,
+        )
+
         self.authorized_occupant = Occupant.objects.create(
             assignment=self.assignment,
             first_name='Maria',
@@ -84,23 +98,25 @@ class FinancialWorkflowTests(APITestCase):
             start_date=self.assignment.start_date,
         )
 
-        self.registration_category = AssessmentCategory.objects.create(
-            code='registration-fee',
-            name='Registration Fee',
-            description='One-time registration fee',
-            default_amount=Decimal('1000.00'),
-            frequency='ONE_TIME',
-            is_active=True,
+        self.registration_category = AssessmentCategory.objects.get(
+            code='registration-fee'
         )
+        self.registration_category.default_amount = Decimal('100.00')
+        self.registration_category.frequency = 'ONE_TIME'
+        self.registration_category.save(update_fields=[
+            'default_amount',
+            'frequency',
+        ])
 
-        self.monthly_category = AssessmentCategory.objects.create(
-            code='monthly-dues',
-            name='Monthly Dues',
-            description='Monthly association dues',
-            default_amount=Decimal('500.00'),
-            frequency='MONTHLY',
-            is_active=True,
+        self.monthly_category = AssessmentCategory.objects.get(
+            code='monthly-fee'
         )
+        self.monthly_category.default_amount = Decimal('200.00')
+        self.monthly_category.frequency = 'MONTHLY'
+        self.monthly_category.save(update_fields=[
+            'default_amount',
+            'frequency',
+        ])
 
         # Create a verified registration assessment directly.
         # Assessment API creation and verification are tested separately
@@ -157,6 +173,7 @@ class FinancialWorkflowTests(APITestCase):
 
         payload = {
             'payer': self.member.pk,
+            'actual_payer': self.member.pk,
             'assessment': assessment.pk,
             'amount': str(amount),
             'payment_date': timezone.localdate().isoformat(),
@@ -188,7 +205,7 @@ class FinancialWorkflowTests(APITestCase):
 
         response = self.submit_payment(
             self.assessment,
-            Decimal('1100.00'),
+            Decimal('110.00'),
         )
 
         self.assertEqual(
@@ -200,6 +217,64 @@ class FinancialWorkflowTests(APITestCase):
         self.assertEqual(Payment.objects.count(), 0)
         self.assertEqual(Receipt.objects.count(), 0)
 
+    def test_co_owner_actual_payer_reduces_awardee_balance(self):
+        self.client.force_login(self.president)
+        response = self.submit_payment(
+            self.registration_assessment,
+            Decimal('100.00'),
+            actual_payer=self.co_owner.pk,
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        payment = Payment.objects.get(
+            property=self.property,
+            actual_payer=self.co_owner,
+        )
+        self.assertEqual(payment.payer, self.member)
+        self.assertEqual(
+            get_assessment_balance(self.registration_assessment),
+            Decimal('0.00'),
+        )
+        allocation = payment.allocations.get()
+        ledger_entry = AccountLedgerEntry.objects.get(
+            source_key=f'PAYMENT:{payment.pk}:ALLOCATION:{allocation.pk}',
+        )
+        self.assertEqual(ledger_entry.awardee, self.member)
+
+    def test_all_active_assigned_member_relationships_can_pay(self):
+        household = Member.objects.create(
+            first_name='House',
+            last_name='Hold',
+            email='house.hold@example.com',
+            status='ACTIVE',
+        )
+        tenant = Member.objects.create(
+            first_name='Tenant',
+            last_name='Resident',
+            email='tenant.resident@example.com',
+            status='ACTIVE',
+        )
+        MembershipAssignment.objects.create(
+            member=household,
+            property=self.property,
+            relationship='HOUSEHOLD',
+            start_date=self.assignment.start_date,
+        )
+        MembershipAssignment.objects.create(
+            member=tenant,
+            property=self.property,
+            relationship='TENANT',
+            start_date=self.assignment.start_date,
+        )
+
+        for member in (self.member, self.co_owner, household, tenant):
+            validate_cash_payment(
+                payer=self.member,
+                actual_payer=member,
+                assessment=self.registration_assessment,
+                amount=Decimal('100.00'),
+            )
+
     # ==================================================
     # PARTIAL PAYMENT TEST
     # ==================================================
@@ -208,7 +283,7 @@ class FinancialWorkflowTests(APITestCase):
 
         response = self.submit_payment(
             self.assessment,
-            Decimal('500.00'),
+            Decimal('50.00'),
         )
 
         self.assertEqual(
@@ -228,7 +303,7 @@ class FinancialWorkflowTests(APITestCase):
 
         response = self.submit_payment(
             self.assessment,
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         self.assertEqual(
@@ -263,7 +338,7 @@ class FinancialWorkflowTests(APITestCase):
 
         self.assertEqual(
             allocation.amount,
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         self.assertEqual(receipt.status, 'ISSUED')
@@ -271,7 +346,7 @@ class FinancialWorkflowTests(APITestCase):
 
         self.assertEqual(
             ledger_entry.amount,
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         self.assertEqual(
@@ -311,8 +386,8 @@ class FinancialWorkflowTests(APITestCase):
         cells = report['rows'][0]['cells']
 
         self.assertEqual(cells[4], Decimal('0.00'))
-        self.assertEqual(cells[5], Decimal('1000.00'))
-        self.assertEqual(cells[6], Decimal('1000.00'))
+        self.assertEqual(cells[5], Decimal('100.00'))
+        self.assertEqual(cells[6], Decimal('100.00'))
         self.assertEqual(cells[9], Decimal('0.00'))
 
     # ==================================================
@@ -323,7 +398,7 @@ class FinancialWorkflowTests(APITestCase):
 
         response = self.submit_payment(
             self.assessment,
-            Decimal('1000.00'),
+            Decimal('100.00'),
             paid_by_occupant=self.authorized_occupant.pk,
         )
 
@@ -355,7 +430,7 @@ class FinancialWorkflowTests(APITestCase):
 
         response = self.submit_payment(
             self.assessment,
-            Decimal('1000.00'),
+            Decimal('100.00'),
             payment_method='GCASH',
         )
 
@@ -382,7 +457,7 @@ class FinancialWorkflowTests(APITestCase):
 
         payload = self.payment_payload(
             self.assessment,
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         payload['payer'] = unassigned_member.pk
@@ -438,7 +513,7 @@ class FinancialWorkflowTests(APITestCase):
 
         response = self.submit_payment(
             self.assessment,
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         self.assertEqual(
@@ -467,18 +542,18 @@ class FinancialWorkflowTests(APITestCase):
             status.HTTP_200_OK,
         )
 
-        self.assertEqual(
+        self.assertIn(
             self.client.patch(
                 receipt_url,
                 {'payer_name': 'Changed Name'},
                 format='json',
             ).status_code,
-            status.HTTP_405_METHOD_NOT_ALLOWED,
+            (status.HTTP_403_FORBIDDEN, status.HTTP_405_METHOD_NOT_ALLOWED),
         )
 
-        self.assertEqual(
+        self.assertIn(
             self.client.delete(receipt_url).status_code,
-            status.HTTP_405_METHOD_NOT_ALLOWED,
+            (status.HTTP_403_FORBIDDEN, status.HTTP_405_METHOD_NOT_ALLOWED),
         )
 
     # ==================================================
@@ -494,7 +569,7 @@ class FinancialWorkflowTests(APITestCase):
 
         blocked = self.submit_payment(
             monthly_assessment,
-            Decimal('500.00'),
+            Decimal('200.00'),
         )
 
         self.assertEqual(
@@ -505,7 +580,7 @@ class FinancialWorkflowTests(APITestCase):
 
         registration_payment = self.submit_payment(
             self.registration_assessment,
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         self.assertEqual(
@@ -516,7 +591,7 @@ class FinancialWorkflowTests(APITestCase):
 
         monthly_payment = self.submit_payment(
             monthly_assessment,
-            Decimal('500.00'),
+            Decimal('200.00'),
         )
 
         self.assertEqual(
@@ -563,7 +638,7 @@ class FinancialWorkflowTests(APITestCase):
 
         self.assertEqual(
             get_assessment_balance(cancelled_assessment),
-            Decimal('1000.00'),
+            Decimal('100.00'),
         )
 
         entries = AccountLedgerEntry.objects.filter(
@@ -592,7 +667,7 @@ class FinancialWorkflowTests(APITestCase):
     def test_paid_assessment_cannot_be_cancelled_directly(self):
 
         payment_response = self.submit_payment(
-            self.assessment, Decimal('1000.00'),)
+            self.assessment, Decimal('100.00'),)
 
         self.assertEqual(
             payment_response.status_code, status.HTTP_201_CREATED, payment_response.data,)
@@ -711,7 +786,7 @@ def test_government_refund_posts_only_after_completion(self):
 
     payment_response = self.submit_payment(
         self.assessment,
-        Decimal('1000.00'),
+        Decimal('100.00'),
     )
 
     self.assertEqual(
@@ -775,7 +850,7 @@ def test_refunds_cannot_exceed_original_payment(self):
 
     payment_response = self.submit_payment(
         self.assessment,
-        Decimal('1000.00'),
+        Decimal('100.00'),
     )
 
     payment = Payment.objects.get(

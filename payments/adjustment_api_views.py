@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 
-from accounts.permissions import IsPresident
+from accounts.permissions import HasHOAPermission
 
 from .models import FinancialAdjustment
 from .adjustment_api_serializers import FinancialAdjustmentSerializer
@@ -26,7 +26,15 @@ class FinancialAdjustmentViewSet(
 ):
 
     serializer_class = FinancialAdjustmentSerializer
-    permission_classes = [IsPresident]
+    permission_classes = [HasHOAPermission]
+    permission_map = {
+        'list': 'payments.manage_financial_adjustments',
+        'retrieve': 'payments.manage_financial_adjustments',
+        'create': 'payments.manage_financial_adjustments',
+        'approve': 'payments.manage_financial_adjustments',
+        'reject': 'payments.manage_financial_adjustments',
+        'complete_refund': 'payments.manage_financial_adjustments',
+    }
 
     queryset = FinancialAdjustment.objects.select_related(
         'property',

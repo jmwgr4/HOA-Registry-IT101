@@ -1,14 +1,14 @@
 from django.shortcuts import render, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
 
 from .models import Receipt
+from accounts.permissions import hoa_permission_required
 
 
 # View all receipts
-@login_required
+@hoa_permission_required('receipts.view_receipt')
 def receipt_list(request):
 
     if not request.user.is_staff:
@@ -64,7 +64,7 @@ def receipt_list(request):
 
 
 # View one receipt
-@login_required
+@hoa_permission_required('receipts.view_receipt')
 def receipt_detail(request, receipt_number):
 
     if not request.user.is_staff:

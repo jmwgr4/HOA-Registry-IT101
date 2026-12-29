@@ -1,5 +1,4 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -10,13 +9,14 @@ from django.db import transaction
 from django.core.exceptions import ValidationError
 
 from payments.ledger_services import post_assessment_charge
-from .models import Assessment
+from .models import Assessment, AssessmentCategory
 from .forms import AssessmentForm
 from payments.services import get_assessment_total_paid,get_assessment_balance
+from accounts.permissions import hoa_permission_required, require_hoa_permission
 
 
 # View all assessments
-@login_required
+@hoa_permission_required('assessments.view_assessment')
 def assessment_list(request):
 
     if not request.user.is_staff:
@@ -24,6 +24,7 @@ def assessment_list(request):
 
     query = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
+    category_id = request.GET.get('category', '').strip()
 
     assessments = Assessment.objects.select_related(
         'property',
@@ -49,6 +50,13 @@ def assessment_list(request):
             status=status
         )
 
+    # Filter by category
+    if category_id.isdigit():
+
+        assessments = assessments.filter(
+            category_id=int(category_id)
+        )
+
     # Pagination
     paginator = Paginator(assessments, 10)
 
@@ -61,6 +69,9 @@ def assessment_list(request):
         'page_obj': page_obj,
         'query': query,
         'status': status,
+        'category_id': category_id,
+        'assessment_categories': AssessmentCategory.objects.all().order_by('name'),
+        'assessment_status_choices': Assessment.STATUS_CHOICES,
         'total_assessments': Assessment.objects.count(),
         'matching_assessments': paginator.count,
     }
@@ -73,7 +84,7 @@ def assessment_list(request):
 
 
 # Create an assessment
-@login_required
+@hoa_permission_required('assessments.add_assessment')
 def assessment_create(request):
 
     if not request.user.is_staff:
@@ -115,7 +126,7 @@ def assessment_create(request):
 
 
 # View one assessment
-@login_required
+@hoa_permission_required('assessments.view_assessment')
 def assessment_detail(request, pk):
 
     if not request.user.is_staff:
@@ -147,7 +158,7 @@ def assessment_detail(request, pk):
 
 
 # Edit a pending or rejected assessment
-@login_required
+@hoa_permission_required('assessments.change_assessment')
 def assessment_update(request, pk):
 
     if not request.user.is_staff:
@@ -221,7 +232,7 @@ def assessment_update(request, pk):
 
 # Verify an assessment
 
-@login_required
+@hoa_permission_required('assessments.verify_assessment')
 @require_POST
 def assessment_verify(request, pk):
 
@@ -280,7 +291,7 @@ def assessment_verify(request, pk):
 
 
 # Reject an assessment
-@login_required
+@hoa_permission_required('assessments.verify_assessment')
 @require_POST
 def assessment_reject(request, pk):
 
@@ -331,11 +342,20 @@ def assessment_reject(request, pk):
     )
 
 
-def require_president(request):
+@hoa_permission_required('assessments.delete_assessment')
+@require_POST
+def assessment_delete(request, pk):
+    """Delete only an unposted draft; posted financial history is retained."""
+    from payments.models import AccountLedgerEntry, PaymentAllocation
 
-    if not (
-        request.user.is_authenticated
-        and request.user.is_staff
-        and request.user.role == 'PRESIDENT'
-    ):
-        raise PermissionDenied
+    assessment = get_object_or_404(Assessment, pk=pk)
+    if assessment.status not in ['PENDING', 'REJECTED']:
+        messages.error(request, 'Only pending or rejected unposted assessments can be deleted. Verified records must be cancelled with a reason.')
+        return redirect('assessments:detail', pk=assessment.pk)
+    if PaymentAllocation.objects.filter(assessment=assessment).exists() or AccountLedgerEntry.objects.filter(assessment=assessment).exists():
+        messages.error(request, 'This assessment has payment or ledger history and cannot be deleted.')
+        return redirect('assessments:detail', pk=assessment.pk)
+
+    assessment.delete()
+    messages.success(request, 'Unposted assessment draft deleted.')
+    return redirect('assessments:list')
