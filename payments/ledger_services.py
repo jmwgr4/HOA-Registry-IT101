@@ -145,14 +145,9 @@ def post_payment_collection(payment, recorded_by):
     ):
         raise ValidationError('The original assessment charge is inconsistent.')
 
-    if original_charge.awardee_id != payment.payer_id:
-        raise ValidationError(
-            'The payment account does not match the original '
-            'assessment awardee. Manual review is required.')
-
     return [
         create_ledger_entry(
-            awardee=original_charge.awardee,
+            awardee=payment.payer,
             property_obj=payment.property,
             category=assessment.category,
             assessment=assessment,

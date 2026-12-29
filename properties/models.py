@@ -56,8 +56,19 @@ class Property(models.Model):
     title_date = models.DateField(null=True, blank=True)
     structure_type = models.CharField(max_length=20, choices=STRUCTURE_TYPE_CHOICES, default='UNRECORDED')
 
-    year_first_occupied = models.PositiveSmallIntegerField( null=True,blank=True)
-    year_constructed = models.PositiveSmallIntegerField( null=True, blank=True)
+    year_first_occupied = models.DateField(null=True, blank=True)
+    year_constructed = models.DateField(null=True, blank=True)
+
+    legacy_year_first_occupied = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        editable=False,
+    )
+    legacy_year_constructed = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        editable=False,
+    )
 
     number_of_families = models.PositiveSmallIntegerField( null=True, blank=True)
     notes = models.TextField(blank=True)
@@ -119,10 +130,6 @@ class MembershipAssignment(models.Model):
 
     property = models.ForeignKey(
         Property, on_delete = models.PROTECT, related_name='member_assignments')
-
-    year_first_occupied = models.PositiveSmallIntegerField( null=True, blank=True)
-
-    year_constructed = models.PositiveSmallIntegerField( null=True, blank=True)
 
     number_of_families = models.PositiveSmallIntegerField( null=True, blank=True )
 
@@ -197,6 +204,16 @@ class Occupant(models.Model):
 
     is_current_heir = models.BooleanField(default=False)
 
+    heir_verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='verified_heir_designations',
+        null=True,
+        blank=True,
+    )
+
+    heir_verified_at = models.DateTimeField(null=True, blank=True)
+
     start_date = models.DateField(
         default=timezone.localdate )
 
@@ -240,6 +257,13 @@ class Occupant(models.Model):
                             'Remove the existing heir designation before assigning a new one.'
                         )
                     })
+
+            if not self.heir_verified_by_id or not self.heir_verified_at:
+                raise ValidationError({
+                    'is_current_heir': (
+                        'A current heir designation requires President verification.'
+                    )
+                })
 
     def __str__(self):
 

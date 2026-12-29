@@ -17,6 +17,14 @@ class Payment(models.Model):
     
     payer = models.ForeignKey('members.Member', on_delete=models.PROTECT, related_name='payments_made')
 
+    actual_payer = models.ForeignKey(
+        'members.Member',
+        on_delete=models.PROTECT,
+        related_name='payments_as_actual_payer',
+        null=True,
+        blank=True,
+    )
+
     # Payment Information
     amount = models.DecimalField(max_digits = 10, decimal_places = 2, validators = [MinValueValidator(Decimal('0.01'))])
 

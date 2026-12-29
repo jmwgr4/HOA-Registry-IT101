@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
@@ -26,6 +27,11 @@ def check_heir_permission(user):
     require_hoa_permission(user, 'properties.manage_heir')
 
 
+def check_president(user):
+    if getattr(user, 'role', None) != 'PRESIDENT':
+        raise PermissionDenied('Only the HOA President may verify this designation.')
+
+
 def _normalized_person_key(first_name, last_name):
     return (
         (first_name or '').strip().lower(),
@@ -48,10 +54,88 @@ def get_current_heir(property_obj):
             assignment__end_date__isnull=True,
             end_date__isnull=True,
             is_current_heir=True,
+            heir_verified_by__role='PRESIDENT',
+            heir_verified_at__isnull=False,
         )
         .select_related('assignment', 'assignment__member', 'assignment__property')
         .first()
     )
+
+
+def sync_household_occupant(assignment):
+        """Synchronize the linked Occupant metadata with its Household Member."""
+        if assignment.relationship != 'HOUSEHOLD':
+            return None
+
+        member = assignment.member
+        occupants = list(
+            Occupant.objects.select_for_update()
+            .filter(assignment=assignment, end_date__isnull=True)
+            .order_by('pk')
+        )
+
+        if occupants:
+            occupant = occupants[0]
+            occupant.first_name = member.first_name
+            occupant.middle_name = member.middle_name
+            occupant.last_name = member.last_name
+            occupant.suffix = member.suffix
+            occupant.contact_number = member.contact_number
+            occupant.relationship_to_awardee = (
+                occupant.relationship_to_awardee or 'Household Member'
+            )
+            occupant.is_actual_occupant = True
+            occupant.is_family_member = True
+            occupant.can_pay_dues = True
+            occupant.save(update_fields=[
+                'first_name',
+                'middle_name',
+                'last_name',
+                'suffix',
+                'contact_number',
+                'relationship_to_awardee',
+                'is_actual_occupant',
+                'is_family_member',
+                'can_pay_dues',
+            ])
+            return occupant
+
+        return Occupant.objects.create(
+            assignment=assignment,
+            first_name=member.first_name,
+            middle_name=member.middle_name,
+            last_name=member.last_name,
+            suffix=member.suffix,
+            contact_number=member.contact_number,
+            relationship_to_awardee='Household Member',
+            is_actual_occupant=True,
+            is_family_member=True,
+            can_pay_dues=True,
+            start_date=assignment.start_date,
+        )
+
+
+def build_property_history(property_obj):
+    """Build the property history from ended assignment records."""
+    past_assignments = (
+        MembershipAssignment.objects.filter(
+            property=property_obj,
+            end_date__isnull=False,
+        )
+        .select_related('member')
+        .order_by('-end_date', '-start_date', 'member__last_name')
+    )
+
+    return [
+        {
+            'record_type': 'Assignment',
+            'person': assignment.member,
+            'relationship': assignment.get_relationship_display(),
+            'start_date': assignment.start_date,
+            'end_date': assignment.end_date,
+        }
+        for assignment in past_assignments
+    ]
 
 
 def is_occupant_eligible_for_heir(occupant, property_obj):
@@ -74,6 +158,7 @@ def designate_current_heir(property_obj, occupant_id, acted_by):
     property's administrative current heir. Does not transfer legal ownership.
     """
     check_heir_permission(acted_by)
+    check_president(acted_by)
 
     locked_property = Property.objects.select_for_update().get(pk=property_obj.pk)
 
@@ -124,8 +209,14 @@ def designate_current_heir(property_obj, occupant_id, acted_by):
         return occupant
 
     occupant.is_current_heir = True
+    occupant.heir_verified_by = acted_by
+    occupant.heir_verified_at = timezone.now()
     occupant.full_clean()
-    occupant.save(update_fields=['is_current_heir'])
+    occupant.save(update_fields=[
+        'is_current_heir',
+        'heir_verified_by',
+        'heir_verified_at',
+    ])
     return occupant
 
 
@@ -135,6 +226,7 @@ def remove_current_heir(property_obj, occupant_id, acted_by):
     Occupant and MembershipAssignment records.
     """
     check_heir_permission(acted_by)
+    check_president(acted_by)
 
     locked_property = Property.objects.select_for_update().get(pk=property_obj.pk)
 
@@ -152,7 +244,13 @@ def remove_current_heir(property_obj, occupant_id, acted_by):
         raise ValidationError('This occupant is not currently designated as the heir.')
 
     occupant.is_current_heir = False
-    occupant.save(update_fields=['is_current_heir'])
+    occupant.heir_verified_by = None
+    occupant.heir_verified_at = None
+    occupant.save(update_fields=[
+        'is_current_heir',
+        'heir_verified_by',
+        'heir_verified_at',
+    ])
     return occupant
 
 
@@ -221,6 +319,22 @@ def update_membership_assignment(
         if member_other_lot:
             raise ValidationError(
                 'This member is already an active Awardee of another property.'
+            )
+
+    if relationship == 'CO_OWNER':
+        member_other_awardee = (
+            MembershipAssignment.objects.filter(
+                member=assignment.member,
+                relationship__in=AWARDEE_RELATIONSHIPS,
+                end_date__isnull=True,
+            )
+            .exclude(pk=assignment.pk)
+            .exists()
+        )
+        if member_other_awardee:
+            raise ValidationError(
+                'An active Awardee cannot be assigned as Co-Owner '
+                'on another property.'
             )
 
     if is_primary_contact:
@@ -302,11 +416,21 @@ def record_awardee_succession(
     effective_date,
     recorded_by,
     document_reference='',
-    notes=''
+    notes='',
+    approved_by=None,
 ):
 
     # 1. Only an officer with the succession permission may perform this action.
     check_succession_permission(recorded_by)
+
+    if approved_by is None:
+        if getattr(recorded_by, 'role', None) != 'PRESIDENT':
+            raise PermissionDenied(
+                'The approving President must be identified separately.'
+            )
+        approved_by = recorded_by
+
+    check_president(approved_by)
 
     # 2. Lock the previous assignment and property.
     previous = MembershipAssignment.objects.select_for_update().get(
@@ -373,6 +497,15 @@ def record_awardee_succession(
     if successor_member.pk == previous.member_id:
         raise ValidationError(
             'The successor must be different from the previous awardee.'
+        )
+
+    current_heir = get_current_heir(property_obj)
+    if (
+        not current_heir
+        or current_heir.assignment.member_id != successor_member.pk
+    ):
+        raise ValidationError(
+            'The successor must be the property\'s actual current designated heir.'
         )
 
     # 7. End any active household/tenant assignment for the successor on this property.
@@ -499,7 +632,7 @@ def record_awardee_succession(
         document_reference=document_reference,
         notes=notes,
         recorded_by=recorded_by,
-        approved_by=recorded_by
+        approved_by=approved_by
     )
 
     succession.full_clean()
@@ -525,6 +658,7 @@ def complete_heir_succession(
     document_reference='',
     notes='',
     previous_assignment_id=None,
+    approved_by=None,
 ):
     """Complete succession for a property where either:
     (a) the previous Awardee and Conjugal Co-Owner assignments were already ended
@@ -532,6 +666,15 @@ def complete_heir_succession(
     (b) an active Awardee assignment is still open (delegates to record_awardee_succession).
     """
     check_succession_permission(recorded_by)
+
+    if approved_by is None:
+        if getattr(recorded_by, 'role', None) != 'PRESIDENT':
+            raise PermissionDenied(
+                'The approving President must be identified separately.'
+            )
+        approved_by = recorded_by
+
+    check_president(approved_by)
 
     locked_property = Property.objects.select_for_update().get(pk=property_obj.pk)
 
@@ -557,6 +700,7 @@ def complete_heir_succession(
             recorded_by=recorded_by,
             document_reference=document_reference,
             notes=notes,
+            approved_by=approved_by,
         )
 
     # Case (a): Awardee assignment was already ended (heir-first workflow).
@@ -621,9 +765,13 @@ def complete_heir_succession(
             'The successor is already an awardee of another property.'
         )
 
-    if not (document_reference or '').strip():
+    current_heir = get_current_heir(locked_property)
+    if (
+        not current_heir
+        or current_heir.assignment.member_id != successor_member.pk
+    ):
         raise ValidationError(
-            'A supporting document or approval reference is required to complete succession.'
+            'The successor must be the property\'s actual current designated heir.'
         )
 
     # End the successor's existing Household/Tenant assignment on this property
@@ -676,10 +824,10 @@ def complete_heir_succession(
         successor_assignment=successor_assignment,
         effective_date=effective_date,
         basis='INHERITANCE',
-        document_reference=document_reference.strip(),
+        document_reference=(document_reference or '').strip(),
         notes=(notes or '').strip(),
         recorded_by=recorded_by,
-        approved_by=recorded_by,
+        approved_by=approved_by,
     )
     succession.full_clean()
     succession.save()

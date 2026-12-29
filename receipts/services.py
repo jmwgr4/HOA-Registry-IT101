@@ -22,7 +22,7 @@ def issue_receipt(payment, *, issued_by=None):
         )
 
     # Prepare payer name
-    payer = payment.payer
+    payer = payment.actual_payer or payment.payer
 
     payer_name = " ".join(
         part for part in [

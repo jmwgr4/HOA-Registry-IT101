@@ -60,7 +60,7 @@ class ExportFileTests(TestCase):
                                            title_status='TITLED')
         cls.assignment = MembershipAssignment.objects.create(member=cls.member, property=cls.prop,
                                                               is_primary_contact=True)
-        cls.category = AssessmentCategory.objects.create(code='registration-fee', name='Registration Fee')
+        cls.category = AssessmentCategory.objects.get(code='registration-fee')
         cls.assessment = Assessment.objects.create(property=cls.prop, category=cls.category,
                                                     description='=1+1', amount=Decimal('100.50'),
                                                     due_date=START, status='VERIFIED')

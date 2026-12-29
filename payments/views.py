@@ -29,12 +29,15 @@ def payment_list(request):
     payments = Payment.objects.select_related(
         'property',
         'payer',
+        'actual_payer',
         'received_by',).order_by('-payment_date', '-created_at',)
 
     if query:
         payments = payments.filter(
             Q(payer__first_name__icontains=query)
             | Q(payer__last_name__icontains=query)
+            | Q(actual_payer__first_name__icontains=query)
+            | Q(actual_payer__last_name__icontains=query)
             | Q(paid_by_name__icontains=query)
             | Q(property__block_number__icontains=query)
             | Q(property__lot_number__icontains=query)
@@ -87,15 +90,20 @@ def payment_create(request):
     if request.method == 'POST' and form.is_valid():
 
         try:
+            family_assignment = form.cleaned_data.get(
+                'family_member_paying'
+            )
             payment = record_cash_payment(
                 payer=form.cleaned_data['payer'],
+                actual_payer=(
+                    family_assignment.member
+                    if family_assignment
+                    else form.cleaned_data['payer']
+                ),
                 assessment=form.cleaned_data['assessment'],
                 amount=form.cleaned_data['amount'],
                 payment_date=form.cleaned_data['payment_date'],
                 received_by=request.user,
-                paid_by_occupant=form.cleaned_data.get(
-                    'paid_by_occupant'
-                ),
                 reference_number=form.cleaned_data.get(
                     'reference_number',
                     ''
@@ -141,6 +149,7 @@ def payment_detail(request, pk):
         Payment.objects.select_related(
             'property',
             'payer',
+            'actual_payer',
             'received_by',
             'voided_by',
             'paid_by_occupant',

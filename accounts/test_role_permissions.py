@@ -343,8 +343,9 @@ class HOARoleAPIAccessTests(APITestCase):
         from datetime import date
         vice = self.make_user('api_vice_can_edit_assessment', 'VICE_PRESIDENT')
         property_obj = Property.objects.create(block_number='VP-EDIT', lot_number='001', title_status='TITLED')
-        category = AssessmentCategory.objects.create(
-            code='registration-fee', name='Registration Fee'
+        category, _ = AssessmentCategory.objects.get_or_create(
+            code='registration-fee',
+            defaults={'name': 'Registration Fee'},
         )
         assessment = Assessment.objects.create(
             property=property_obj, category=category, amount='100.00',

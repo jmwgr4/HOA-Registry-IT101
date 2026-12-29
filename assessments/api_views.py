@@ -7,8 +7,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 
-from .models import Assessment, AssessmentCategory, AssessmentRateHistory
-from .api_serializers import AssessmentSerializer, AssessmentCategorySerializer, AssessmentDecisionSerializer, AssessmentRateChangeSerializer
+from .models import Assessment, AssessmentCategory
+from .api_serializers import AssessmentSerializer, AssessmentCategorySerializer, AssessmentDecisionSerializer
 from accounts.permissions import HasHOAPermission
 from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -31,7 +31,6 @@ class AssessmentCategoryViewSet(viewsets.ReadOnlyModelViewSet):
     permission_map = {
         'list': 'assessments.view_assessment',
         'retrieve': 'assessments.view_assessment',
-        'change_rate': 'assessments.change_assessment_rate',
     }
 
     filter_backends = [filters.SearchFilter, filters.OrderingFilter,]
@@ -39,88 +38,6 @@ class AssessmentCategoryViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ['code', 'name', 'description',]
     ordering_fields = ['name', 'default_amount',]
     ordering = ['name']
-
-    @action(detail=True, methods=['post'], url_path='change-rate', permission_classes=[HasHOAPermission])
-    
-    def change_rate(self, request, pk=None):
-
-        serializer = AssessmentRateChangeSerializer(data=request.data)
-
-        serializer.is_valid(raise_exception=True)
-
-        new_amount = serializer.validated_data['new_amount']
-        effective_date = serializer.validated_data['effective_date']
-        reason = serializer.validated_data['reason'].strip()
-
-        if not reason:
-            return Response(
-                {'error': 'A reason for the rate change is required.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-    # For this provisional version, rate changes take effect immediately.
-        if effective_date != timezone.localdate():
-            return Response(
-                {
-                    'error': (
-                    'Rate changes must use today as their effective date '
-                    'until scheduled rate changes are implemented.'
-                )
-            },
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-        with transaction.atomic():
-
-            category = AssessmentCategory.objects.select_for_update().get(pk=pk, is_active=True)
-
-            code = (category.code.strip().lower().replace('_', '-'))
-
-            if code not in ['registration-fee', 'monthly-dues']:
-
-                return Response(
-                    {'error': 'This category cannot be changed.'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-        old_amount = category.default_amount
-
-        if old_amount == new_amount:
-            return Response(
-                {'error': 'The new rate matches the current rate.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        history = AssessmentRateHistory.objects.create(
-            category=category,
-            previous_amount=old_amount,
-            new_amount=new_amount,
-            effective_date=effective_date,
-            reason=reason,
-            changed_by=request.user
-        )
-
-        category.default_amount = new_amount
-
-        category.save(
-            update_fields=['default_amount']
-        )
-
-        return Response(
-        {
-            'message': 'Assessment rate updated successfully.',
-            'category': category.name,
-            'previous_amount': str(old_amount),
-            'new_amount': str(new_amount),
-            'effective_date': effective_date,
-            'history_id': history.pk
-        },
-        status=status.HTTP_200_OK
-    )
-
-    
-
-
 
 # ==========================================
 # ASSESSMENT API
@@ -186,7 +103,7 @@ class AssessmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
 
         category_code = category.code.strip().lower().replace('_', '-')
 
-        if category_code not in ['registration-fee', 'monthly-dues',]:
+        if category_code not in ['registration-fee', 'monthly-fee']:
             raise ValidationError({'category': 'This assessment category is not currently allowed.'})
 
         serializer.save(amount=category.default_amount, created_by=self.request.user, status='PENDING')

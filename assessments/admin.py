@@ -57,7 +57,7 @@ class AssessmentCategoryAdminForm(forms.ModelForm):
 
         if code not in ALLOWED_ASSESSMENT_CATEGORIES:
             raise forms.ValidationError(
-                'Only Registration Fee and Monthly Dues '
+                'Only Registration Fee and Monthly Fee '
                 'are currently approved categories.'
             )
 
@@ -218,41 +218,13 @@ class AssessmentCategoryAdmin(admin.ModelAdmin):
         )
 
     def has_add_permission(self, request):
-
-        return has_hoa_permission(
-            request.user,
-            'assessments.add_assessment'
-        )
+        return False
 
     def has_change_permission(self, request, obj=None):
-
-        return has_hoa_permission(
-            request.user,
-            'assessments.change_assessment_rate'
-        )
+        return False
 
     def has_delete_permission(self, request, obj=None):
-
-        if not has_hoa_permission(
-            request.user,
-            'assessments.delete_assessment'
-        ):
-            return False
-
-        # Allow the bulk-delete action to appear.
-        # delete_queryset() below still protects referenced categories.
-        if obj is None:
-            return True
-
-        # Never remove a category referenced by an assessment
-        # or a rate-history record.
-        if obj.assessments.exists():
-            return False
-
-        if obj.rate_history.exists():
-            return False
-
-        return True
+        return False
 
     def save_model(self, request, obj, form, change):
 

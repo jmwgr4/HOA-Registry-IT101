@@ -30,8 +30,8 @@ class AwardeeOccupancyTests(TestCase):
             title_status='TITLED',
             title_date=date(2026, 1, 1),
             structure_type='CONCRETE',
-            year_first_occupied=2020,
-            year_constructed=2019,
+            year_first_occupied=date(2020, 1, 1),
+            year_constructed=date(2019, 1, 1),
             number_of_families=2
         )
 

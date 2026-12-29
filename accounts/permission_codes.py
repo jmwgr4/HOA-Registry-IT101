@@ -25,7 +25,6 @@ PERMISSION_LABELS = {
     'assessments.delete_assessment': 'Delete an unposted draft assessment',
     'assessments.verify_assessment': 'Verify or reject pending assessments',
     'assessments.cancel_assessment': 'Cancel an assessment with a recorded reason',
-    'assessments.change_assessment_rate': 'Change assessment category rates',
     'payments.view_payment': 'View payment records',
     'payments.record_payment': 'Record a full cash payment',
     'payments.change_payment': 'Edit a payment record (not granted by default)',

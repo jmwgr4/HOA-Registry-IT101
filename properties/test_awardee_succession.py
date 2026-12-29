@@ -3,6 +3,7 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from members.models import Member
 
@@ -74,6 +75,27 @@ class AwardeeSuccessionTests(TestCase):
             is_actual_occupant=True,
             can_pay_dues=True,
             start_date=date(2020, 1, 1)
+        )
+
+        self.heir_assignment = MembershipAssignment.objects.create(
+            member=self.heir,
+            property=self.property,
+            relationship='HOUSEHOLD',
+            is_primary_contact=False,
+            start_date=date(2020, 1, 1),
+        )
+        self.heir_occupant = Occupant.objects.create(
+            assignment=self.heir_assignment,
+            first_name='Maria',
+            last_name='Heir',
+            relationship_to_awardee='Child',
+            is_actual_occupant=True,
+            is_family_member=True,
+            can_pay_dues=True,
+            is_current_heir=True,
+            heir_verified_by=self.president,
+            heir_verified_at=timezone.now(),
+            start_date=date(2020, 1, 1),
         )
 
     def test_president_can_record_succession(self):
@@ -167,15 +189,25 @@ class AwardeeSuccessionTests(TestCase):
                 recorded_by=self.president
             )
 
-    def test_successor_existing_household_assignment_is_ended(self):
+    def test_successor_must_be_the_current_designated_heir(self):
+        self.heir_occupant.is_current_heir = False
+        self.heir_occupant.heir_verified_by = None
+        self.heir_occupant.heir_verified_at = None
+        self.heir_occupant.save(update_fields=[
+            'is_current_heir',
+            'heir_verified_by',
+            'heir_verified_at',
+        ])
 
-        household_assignment = MembershipAssignment.objects.create(
-            member=self.heir,
-            property=self.property,
-            relationship='HOUSEHOLD',
-            is_primary_contact=False,
-            start_date=date(2020, 1, 1)
-        )
+        with self.assertRaises(ValidationError):
+            record_awardee_succession(
+                previous_assignment_id=self.previous_assignment.pk,
+                successor_member=self.heir,
+                effective_date=date(2026, 12, 5),
+                recorded_by=self.president,
+            )
+
+    def test_successor_existing_household_assignment_is_ended(self):
 
         record_awardee_succession(
             previous_assignment_id=self.previous_assignment.pk,
@@ -184,9 +216,9 @@ class AwardeeSuccessionTests(TestCase):
             recorded_by=self.president
         )
 
-        household_assignment.refresh_from_db()
+        self.heir_assignment.refresh_from_db()
 
         self.assertEqual(
-            household_assignment.end_date,
+            self.heir_assignment.end_date,
             date(2026, 12, 4)
         )

@@ -125,10 +125,6 @@
 
             <h2>Current Occupants &amp; Heir Designation</h2>
 
-            {% if hoa_permissions.properties.manage_occupants and current_assignments %}
-            <a href="{% url 'properties:add_occupant' property.pk %}" class="primary-button">+ Add Occupant</a>
-            {% endif %}
-
         </div>
 
         {% if current_heir %}
@@ -225,52 +221,6 @@
 
         <hr>
 
-        <h2>Historical Occupants</h2>
-
-        <div class="table-wrapper">
-
-            <table class="member-table">
-
-                <thead>
-                    <tr>
-                        <th scope="col">Occupant</th>
-                        <th scope="col">Assignment</th>
-                        <th scope="col">Start Date</th>
-                        <th scope="col">End Date</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    {% for occ in historical_occupants %}
-
-                        <tr>
-                            <td>{{ occ }}</td>
-                            <td>
-                                {{ occ.assignment.member.first_name }} {{ occ.assignment.member.last_name }}
-                                ({{ occ.assignment.get_relationship_display }})
-                            </td>
-                            <td>{{ occ.start_date|default:"—" }}</td>
-                            <td>{{ occ.end_date|default:occ.assignment.end_date|default:"—" }}</td>
-                        </tr>
-
-                    {% empty %}
-
-                        <tr>
-                            <td colspan="4">No historical occupants recorded.</td>
-                        </tr>
-
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-
-        <hr>
-
         <div class="page-header">
 
             <h2>Awardee Succession</h2>
@@ -336,14 +286,15 @@
 
         <hr>
 
-        <h2>Previous Assignments</h2>
+        <h2>Property History</h2>
 
         <div class="table-wrapper">
             <table class="member-table">
 
             <thead>
                 <tr>
-                    <th scope="col">Member</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Person</th>
                     <th scope="col">Relationship</th>
                     <th scope="col">Start Date</th>
                     <th scope="col">End Date</th>
@@ -352,27 +303,27 @@
 
             <tbody>
 
-                {% for assignment in past_assignments %}
+                {% for history in property_history %}
 
                     <tr>
 
+                        <td>{{ history.record_type }}</td>
                         <td>
-                            {{ assignment.member.first_name }}
-                            {{ assignment.member.last_name }}
+                            {{ history.person.first_name }}
+                            {{ history.person.last_name }}
                         </td>
-
-                        <td>{{ assignment.get_relationship_display }}</td>
-
-                        <td>{{ assignment.start_date }}</td>
-
-                        <td>{{ assignment.end_date }}</td>
+                        <td>
+                            {{ history.relationship }}
+                        </td>
+                        <td>{{ history.start_date|default:"—" }}</td>
+                        <td>{{ history.end_date|default:"—" }}</td>
 
                     </tr>
 
                 {% empty %}
 
                     <tr>
-                        <td colspan="4">No previous assignments.</td>
+                        <td colspan="5">No property history recorded.</td>
                     </tr>
 
                 {% endfor %}

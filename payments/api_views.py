@@ -25,6 +25,7 @@ class PaymentViewSet(
     queryset = Payment.objects.select_related(
         'property',
         'payer',
+        'actual_payer',
         'received_by',
         'voided_by'
     )
@@ -49,6 +50,8 @@ class PaymentViewSet(
     search_fields = [
         'payer__first_name',
         'payer__last_name',
+        'actual_payer__first_name',
+        'actual_payer__last_name',
         'property__block_number',
         'property__lot_number',
         'reference_number',

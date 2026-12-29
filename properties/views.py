@@ -10,11 +10,11 @@ from .models import Property, MembershipAssignment, Occupant, AwardeeSuccession
 from .forms import (
     PropertyForm,
     MembershipAssignmentForm,
-    OccupantForm,
     AwardeeSuccessionForm,
 )
 from .services import (
     AWARDEE_RELATIONSHIPS,
+    build_property_history,
     complete_heir_succession,
     designate_current_heir,
     end_membership_assignment,
@@ -22,6 +22,7 @@ from .services import (
     has_active_ownership_assignments,
     is_occupant_eligible_for_heir,
     remove_current_heir,
+    sync_household_occupant,
     update_membership_assignment,
 )
 from accounts.permissions import hoa_permission_required, has_hoa_permission
@@ -220,6 +221,7 @@ def property_detail(request, pk):
         'past_assignments': past_assignments,
         'current_occupants': current_occupants,
         'historical_occupants': historical_occupants,
+        'property_history': build_property_history(property_obj),
         'current_heir': current_heir,
         'has_active_ownership_assignments': ownership_active,
         'eligible_heir_ids': eligible_heir_ids,
@@ -313,27 +315,7 @@ def assignment_create(request, pk):
 
             assignment.save()
 
-            # Automatically register an active household occupant record for
-            # Household Member assignments so they appear in Occupants / Heir management.
-            if assignment.relationship == 'HOUSEHOLD':
-                member = assignment.member
-                Occupant.objects.get_or_create(
-                    assignment=assignment,
-                    first_name=member.first_name,
-                    last_name=member.last_name,
-                    end_date__isnull=True,
-                    defaults={
-                        'middle_name': member.middle_name,
-                        'suffix': member.suffix,
-                        'contact_number': member.contact_number,
-                        'relationship_to_awardee': 'Household Member',
-                        'is_actual_occupant': True,
-                        'is_family_member': True,
-                        'can_pay_dues': True,
-                        'is_current_heir': False,
-                        'start_date': assignment.start_date,
-                    },
-                )
+            sync_household_occupant(assignment)
 
             messages.success(
                 request,
@@ -404,25 +386,7 @@ def assignment_update(request, assignment_id):
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                if updated.relationship == 'HOUSEHOLD':
-                    member = updated.member
-                    Occupant.objects.get_or_create(
-                        assignment=updated,
-                        first_name=member.first_name,
-                        last_name=member.last_name,
-                        end_date__isnull=True,
-                        defaults={
-                            'middle_name': member.middle_name,
-                            'suffix': member.suffix,
-                            'contact_number': member.contact_number,
-                            'relationship_to_awardee': 'Household Member',
-                            'is_actual_occupant': True,
-                            'is_family_member': True,
-                            'can_pay_dues': True,
-                            'is_current_heir': False,
-                            'start_date': updated.start_date,
-                        },
-                    )
+                sync_household_occupant(updated)
 
                 messages.success(
                     request,
@@ -479,48 +443,6 @@ def assignment_end(request, assignment_id):
     )
 
 
-# Add an occupant to an active property assignment
-@hoa_permission_required('properties.manage_occupants')
-def occupant_create(request, pk):
-
-    if not request.user.is_staff:
-        raise PermissionDenied
-
-    property_obj = get_object_or_404(Property, pk=pk)
-
-    if not property_obj.member_assignments.filter(end_date__isnull=True).exists():
-        messages.error(
-            request,
-            'Add an active property assignment before recording an occupant.'
-        )
-        return redirect('properties:detail', pk=property_obj.pk)
-
-    if request.method == 'POST':
-        form = OccupantForm(request.POST, property_obj=property_obj)
-        if form.is_valid():
-            occupant = form.save(commit=False)
-            occupant.is_current_heir = False
-            occupant.save()
-            messages.success(
-                request,
-                f'Occupant {occupant} recorded successfully.'
-            )
-            return redirect('properties:detail', pk=property_obj.pk)
-    else:
-        form = OccupantForm(property_obj=property_obj)
-
-    return render(
-        request,
-        'properties/occupant_form.html',
-        {
-            'form': form,
-            'property': property_obj,
-            'page_title': 'Add Property Occupant',
-            'button_text': 'Save Occupant',
-        },
-    )
-
-
 # Designate a Household Member occupant as the current heir
 @hoa_permission_required('properties.manage_heir')
 def designate_heir(request, pk, occupant_id):
@@ -558,9 +480,9 @@ def designate_heir(request, pk, occupant_id):
             'action': 'designate',
             'page_title': 'Confirm Current Heir Designation',
             'confirm_message': (
-                'Are you sure you want to designate this Household Member as the '
-                'current heir of this property? This action will update the HOA\'s '
-                'heir records but will not transfer legal ownership or property title.'
+                'Confirm that this Household Member was presented in person and '
+                'verified by the current HOA President. This administrative '
+                'designation does not transfer legal ownership or property title.'
             ),
             'button_text': 'Confirm Designate as Heir',
             'button_class': 'primary-button',
@@ -632,6 +554,7 @@ def record_succession(request, pk):
     if request.method == 'POST':
         form = AwardeeSuccessionForm(
             request.POST,
+            property_obj=property_obj,
             initial_successor=initial_successor,
         )
         if form.is_valid():
@@ -641,6 +564,7 @@ def record_succession(request, pk):
                     successor_member=form.cleaned_data['successor_member'],
                     effective_date=form.cleaned_data['effective_date'],
                     recorded_by=request.user,
+                    approved_by=request.user,
                     document_reference=form.cleaned_data['document_reference'],
                     notes=form.cleaned_data.get('notes', ''),
                 )
@@ -655,7 +579,10 @@ def record_succession(request, pk):
                 )
                 return redirect('properties:detail', pk=property_obj.pk)
     else:
-        form = AwardeeSuccessionForm(initial_successor=initial_successor)
+        form = AwardeeSuccessionForm(
+            property_obj=property_obj,
+            initial_successor=initial_successor,
+        )
 
     return render(
         request,

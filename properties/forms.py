@@ -25,7 +25,6 @@ class PropertyForm(forms.ModelForm):
             'lot_number',
 
             # Property location address
-            'address_house_number',
             'address_street',
             'address_purok',
             'address_barangay',
@@ -46,12 +45,13 @@ class PropertyForm(forms.ModelForm):
             'block_number': 'Block Number',
             'lot_number': 'Lot Number',
 
-            'address_house_number': 'House / Unit Number',
             'address_street': 'Street',
             'address_purok': 'Purok / Sitio',
             'address_barangay': 'Barangay',
             'address_city': 'City / Municipality',
             'address_postal_code': 'Postal Code',
+            'year_first_occupied': 'Date First Occupied',
+            'year_constructed': 'Date Constructed',
 
         }
 
@@ -59,6 +59,18 @@ class PropertyForm(forms.ModelForm):
             'notes': forms.Textarea(attrs={'rows': 3}),
 
             'title_date': forms.DateInput(
+                attrs={
+                    'type': 'date',
+                    'class': 'form-control'
+                }
+            ),
+            'year_first_occupied': forms.DateInput(
+                attrs={
+                    'type': 'date',
+                    'class': 'form-control'
+                }
+            ),
+            'year_constructed': forms.DateInput(
                 attrs={
                     'type': 'date',
                     'class': 'form-control'
@@ -204,6 +216,21 @@ class MembershipAssignmentForm(forms.ModelForm):
                         'This member is already an active Awardee of another property.'
                     )
 
+        if self.property_obj and relationship == 'CO_OWNER' and member:
+            member_other_awardee = MembershipAssignment.objects.filter(
+                    member=member,
+                    relationship__in=AWARDEE_RELATIONSHIPS,
+                    end_date__isnull=True,
+            )
+            if instance_pk:
+                    member_other_awardee = member_other_awardee.exclude(pk=instance_pk)
+            if member_other_awardee.exists():
+                    self.add_error(
+                        'relationship',
+                        'An active Awardee cannot be assigned as Co-Owner '
+                        'on another property.'
+                    )
+
         if self.property_obj and is_primary:
             existing_primary = MembershipAssignment.objects.filter(
                 property=self.property_obj,
@@ -233,50 +260,6 @@ class MembershipAssignmentForm(forms.ModelForm):
         return cleaned_data
 
 
-class OccupantForm(forms.ModelForm):
-
-    class Meta:
-        model = Occupant
-        fields = [
-            'assignment',
-            'first_name',
-            'middle_name',
-            'last_name',
-            'suffix',
-            'contact_number',
-            'relationship_to_awardee',
-            'classification',
-            'is_actual_occupant',
-            'is_family_member',
-            'can_pay_dues',
-            'start_date',
-            'remarks',
-        ]
-        widgets = {
-            'start_date': forms.DateInput(attrs={'type': 'date'}),
-            'remarks': forms.Textarea(attrs={'rows': 3}),
-        }
-
-    def __init__(self, *args, property_obj=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.property_obj = property_obj
-
-        if property_obj:
-            self.fields['assignment'].queryset = (
-                MembershipAssignment.objects.filter(
-                    property=property_obj,
-                    end_date__isnull=True,
-                )
-                .select_related('member', 'property')
-                .order_by('relationship', 'member__last_name', 'member__first_name')
-            )
-        else:
-            self.fields['assignment'].queryset = MembershipAssignment.objects.none()
-
-        for field in self.fields.values():
-            field.widget.attrs.update({'class': 'form-control'})
-
-
 class AwardeeSuccessionForm(forms.Form):
 
     successor_member = forms.ModelChoiceField(
@@ -292,7 +275,7 @@ class AwardeeSuccessionForm(forms.Form):
 
     document_reference = forms.CharField(
         max_length=150,
-        required=True,
+        required=False,
         label='Supporting Document / Approval Reference',
         help_text='Record the succession, inheritance, or City Government approval reference.',
     )
@@ -303,11 +286,26 @@ class AwardeeSuccessionForm(forms.Form):
         label='Succession Notes',
     )
 
-    def __init__(self, *args, initial_successor=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        property_obj=None,
+        initial_successor=None,
+        **kwargs
+    ):
         super().__init__(*args, **kwargs)
-        self.fields['successor_member'].queryset = Member.objects.filter(
-            status='ACTIVE'
-        ).order_by('last_name', 'first_name')
+        current_heir = None
+        if property_obj:
+            from .services import get_current_heir
+            current_heir = get_current_heir(property_obj)
+
+        if current_heir:
+            self.fields['successor_member'].queryset = Member.objects.filter(
+                pk=current_heir.assignment.member_id,
+                status='ACTIVE',
+            )
+        else:
+            self.fields['successor_member'].queryset = Member.objects.none()
 
         if initial_successor and not self.is_bound:
             self.fields['successor_member'].initial = initial_successor

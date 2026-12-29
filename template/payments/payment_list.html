@@ -84,7 +84,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Payment ID</th>
-                        <th scope="col">Payer</th>
+                        <th scope="col">Actual Payer</th>
                         <th scope="col">Property</th>
                         <th scope="col">Amount</th>
                         <th scope="col">Method</th>
@@ -103,8 +103,8 @@
                             <td>PAY-{{ payment.pk|stringformat:"05d" }}</td>
 
                             <td>
-                                {{ payment.payer.first_name }}
-                                {{ payment.payer.last_name }}
+                                {{ payment.actual_payer.first_name }}
+                                {{ payment.actual_payer.last_name }}
                             </td>
 
                             <td>

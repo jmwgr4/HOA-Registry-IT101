@@ -16,6 +16,7 @@ from payments.ledger_services import (
     transfer_succession_assessment_balances,
 )
 from payments.models import AccountLedgerEntry, Payment
+from payments.services import get_assessment_balance
 from payments.transaction_services import record_cash_payment
 from properties.forms import MembershipAssignmentForm
 from properties.models import (
@@ -29,6 +30,7 @@ from properties.services import (
     designate_current_heir,
     end_membership_assignment,
     remove_current_heir,
+    sync_household_occupant,
     update_membership_assignment,
 )
 
@@ -176,6 +178,32 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         self.assertEqual(choice_codes, ['AWARDEE', 'CO_OWNER', 'HOUSEHOLD', 'TENANT'])
         self.assertNotIn('HEIR', choice_codes)
 
+    def test_household_assignment_automatically_links_member_identity(self):
+        member = Member.objects.create(
+            first_name='Linked',
+            middle_name='M',
+            last_name='Member',
+            suffix='Jr.',
+            contact_number='09171234567',
+            email='linked.member@example.com',
+            status='ACTIVE',
+        )
+        assignment = MembershipAssignment.objects.create(
+            member=member,
+            property=self.property,
+            relationship='HOUSEHOLD',
+            start_date=date(2026, 7, 1),
+        )
+
+        occupant = sync_household_occupant(assignment)
+
+        self.assertEqual(occupant.assignment, assignment)
+        self.assertEqual(occupant.first_name, member.first_name)
+        self.assertEqual(occupant.middle_name, member.middle_name)
+        self.assertEqual(occupant.last_name, member.last_name)
+        self.assertEqual(occupant.suffix, member.suffix)
+        self.assertEqual(occupant.contact_number, member.contact_number)
+
     # ------------------------------------------------------------------
     # Test A — Designate an Heir
     # ------------------------------------------------------------------
@@ -218,7 +246,7 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         # GET shows confirmation page with administrative disclaimer.
         get_resp = self.client.get(confirm_url)
         self.assertEqual(get_resp.status_code, 200)
-        self.assertContains(get_resp, 'will not transfer legal ownership or property title')
+        self.assertContains(get_resp, 'does not transfer legal ownership or property title')
 
         # POST designates the occupant as current heir.
         post_resp = self.client.post(confirm_url)
@@ -227,6 +255,8 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         self.child_a_occupant.refresh_from_db()
         self.child_a_assignment.refresh_from_db()
         self.assertTrue(self.child_a_occupant.is_current_heir)
+        self.assertEqual(self.child_a_occupant.heir_verified_by, self.president)
+        self.assertIsNotNone(self.child_a_occupant.heir_verified_at)
         # Heir remains a Household Member until formal succession.
         self.assertEqual(self.child_a_assignment.relationship, 'HOUSEHOLD')
 
@@ -325,7 +355,7 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
             self.assertEqual(self.client.get(edit_url).status_code, 403, user.role)
             self.assertEqual(self.client.get(succession_url).status_code, 403, user.role)
 
-        # Granting explicit UserPermissionOverride to Vice President allows heir management.
+        # An individual override cannot make a Vice President the verifying President.
         UserPermissionOverride.objects.create(
             user=self.vice_president,
             permission_code='properties.manage_heir',
@@ -335,9 +365,9 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         )
         self.client.force_login(self.vice_president)
         resp = self.client.post(designate_url)
-        self.assertRedirects(resp, reverse('properties:detail', args=[self.property.pk]))
+        self.assertEqual(resp.status_code, 403)
         self.child_a_occupant.refresh_from_db()
-        self.assertTrue(self.child_a_occupant.is_current_heir)
+        self.assertFalse(self.child_a_occupant.is_current_heir)
 
     # ------------------------------------------------------------------
     # Test E — Edit Active Assignment & Safeguards
@@ -425,13 +455,12 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
             self.child_a,
         )
 
-        # POST completes formal succession with supporting document reference.
+        # POST completes formal succession without a document reference.
         post_resp = self.client.post(
             succession_url,
             data={
                 'successor_member': self.child_a.pk,
                 'effective_date': '2026-06-15',
-                'document_reference': 'BOARD-RES-2026-014',
                 'notes': 'Approved by HOA Board after deed submission.',
             },
         )
@@ -439,6 +468,8 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
 
         self.assertEqual(AwardeeSuccession.objects.filter(property=self.property).count(), 1)
         succession = AwardeeSuccession.objects.get(property=self.property)
+        self.assertEqual(succession.document_reference, '')
+        self.assertEqual(succession.approved_by, self.president)
 
         # New Awardee assignment created for Child A.
         new_awardee = succession.successor_assignment
@@ -508,26 +539,20 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         return debits - credits
 
     def test_g_financial_ledger_integrity_and_idempotent_balance_transfer(self):
-        reg_category = AssessmentCategory.objects.create(
-            code='registration-fee',
-            name='Registration Fee',
-            default_amount=Decimal('200.00'),
-            frequency='ONE_TIME',
-        )
-        dues_category = AssessmentCategory.objects.create(
-            code='monthly-dues',
-            name='Monthly Association Dues',
-            default_amount=Decimal('500.00'),
-            frequency='MONTHLY',
-        )
+        reg_category = AssessmentCategory.objects.get(code='registration-fee')
+        reg_category.default_amount = Decimal('100.00')
+        reg_category.save(update_fields=['default_amount'])
+        dues_category = AssessmentCategory.objects.get(code='monthly-fee')
+        dues_category.default_amount = Decimal('200.00')
+        dues_category.save(update_fields=['default_amount'])
         verified_dt = timezone.make_aware(datetime(2026, 5, 10, 9, 0))
 
-        # 1. Paid Registration Fee (200.00) -> settled before succession, should NOT transfer.
+        # 1. Paid Registration Fee (100.00) -> settled before succession, should NOT transfer.
         paid_assessment = Assessment.objects.create(
             property=self.property,
             category=reg_category,
             description='HOA Registration Fee',
-            amount=Decimal('200.00'),
+            amount=Decimal('100.00'),
             due_date=date(2026, 4, 30),
             status='VERIFIED',
             created_by=self.president,
@@ -538,17 +563,17 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         payment = record_cash_payment(
             payer=self.parent_a,
             assessment=paid_assessment,
-            amount=Decimal('200.00'),
+            amount=Decimal('100.00'),
             payment_date=date(2026, 5, 12),
             received_by=self.treasurer,
         )
 
-        # 2. Unpaid verified Monthly Dues (500.00) -> outstanding balance to transfer.
+        # 2. Unpaid verified Monthly Fee (200.00) -> outstanding balance to transfer.
         unpaid_assessment = Assessment.objects.create(
             property=self.property,
             category=dues_category,
             description='May 2026 Dues',
-            amount=Decimal('500.00'),
+            amount=Decimal('200.00'),
             due_date=date(2026, 5, 31),
             period_start=date(2026, 5, 1),
             period_end=date(2026, 5, 31),
@@ -570,7 +595,7 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
             source_type='PAYMENT',
         ).count()
 
-        self.assertEqual(self._member_ledger_balance(self.parent_a), Decimal('500.00'))
+        self.assertEqual(self._member_ledger_balance(self.parent_a), Decimal('200.00'))
         self.assertEqual(self._member_ledger_balance(self.child_a), Decimal('0.00'))
 
         # End ownership, designate Child A as heir, and complete succession.
@@ -618,15 +643,15 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         )
         self.assertEqual(out_entry.awardee, self.parent_a)
         self.assertEqual(out_entry.entry_type, 'CREDIT')
-        self.assertEqual(out_entry.amount, Decimal('500.00'))
+        self.assertEqual(out_entry.amount, Decimal('200.00'))
 
         self.assertEqual(in_entry.awardee, self.child_a)
         self.assertEqual(in_entry.entry_type, 'DEBIT')
-        self.assertEqual(in_entry.amount, Decimal('500.00'))
+        self.assertEqual(in_entry.amount, Decimal('200.00'))
 
-        # Net ledger balance moved cleanly from Parent A (0.00) to Child A (500.00).
+        # Net ledger balance moved cleanly from Parent A (0.00) to Child A (200.00).
         self.assertEqual(self._member_ledger_balance(self.parent_a), Decimal('0.00'))
-        self.assertEqual(self._member_ledger_balance(self.child_a), Decimal('500.00'))
+        self.assertEqual(self._member_ledger_balance(self.child_a), Decimal('200.00'))
 
         # Calling the transfer service a second time is idempotent (no duplicate entries).
         transfer_count_before = AccountLedgerEntry.objects.filter(
@@ -645,6 +670,25 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
                 assessment=unpaid_assessment,
             ).count(),
             transfer_count_before,
+        )
+
+        payment = record_cash_payment(
+            payer=self.child_a,
+            actual_payer=self.child_a,
+            assessment=unpaid_assessment,
+            amount=Decimal('200.00'),
+            payment_date=date(2026, 6, 16),
+            received_by=self.treasurer,
+        )
+        self.assertEqual(payment.payer, self.child_a)
+        self.assertEqual(payment.actual_payer, self.child_a)
+        self.assertEqual(
+            get_assessment_balance(unpaid_assessment),
+            Decimal('0.00'),
+        )
+        self.assertEqual(
+            self._member_ledger_balance(self.child_a),
+            Decimal('0.00'),
         )
 
     # ------------------------------------------------------------------
@@ -673,6 +717,13 @@ class HeirDesignationAndSuccessionAcceptanceTests(TestCase):
         detail_resp = self.client.get(reverse('properties:detail', args=[self.property.pk]))
         self.assertIn(self.child_a_occupant, list(detail_resp.context['historical_occupants']))
         self.assertNotIn(self.child_a_occupant, detail_resp.context['current_occupants'])
+        child_a_history = [
+            row
+            for row in detail_resp.context['property_history']
+            if row['person'] == self.child_a
+        ]
+        self.assertEqual(len(child_a_history), 1)
+        self.assertEqual(child_a_history[0]['record_type'], 'Assignment')
 
         # Attempting to designate the historical occupant as current heir is rejected.
         with self.assertRaises(ValidationError):

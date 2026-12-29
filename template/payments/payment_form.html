@@ -63,6 +63,39 @@
 
         </form>
 
+        <script>
+            (function () {
+                const assessment = document.getElementById('id_assessment');
+                const payer = document.getElementById('id_family_member_paying');
+
+                function filterPayers() {
+                    const selected = assessment.options[assessment.selectedIndex];
+                    const propertyId = selected && selected.dataset.propertyId;
+
+                    Array.from(payer.options).forEach(function (option) {
+                        if (!option.value) {
+                            return;
+                        }
+                        const matches = option.dataset.propertyId === propertyId;
+                        option.hidden = !matches;
+                        option.disabled = !matches;
+                    });
+
+                    const selectedPayer = payer.options[payer.selectedIndex];
+                    if (
+                        selectedPayer &&
+                        selectedPayer.value &&
+                        selectedPayer.disabled
+                    ) {
+                        payer.value = '';
+                    }
+                }
+
+                assessment.addEventListener('change', filterPayers);
+                filterPayers();
+            }());
+        </script>
+
     </section>
 
 </div>

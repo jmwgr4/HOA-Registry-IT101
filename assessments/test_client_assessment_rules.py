@@ -44,23 +44,15 @@ class ClientAssessmentRulesTests(APITestCase):
             title_status='TITLED'
         )
 
-        self.registration_category = AssessmentCategory.objects.create(
-            code='registration-fee',
-            name='Registration Fee',
-            description='One-time registration fee',
-            default_amount=Decimal('1000.00'),
-            frequency='ONE_TIME',
-            is_active=True
+        self.registration_category = AssessmentCategory.objects.get(
+            code='registration-fee'
         )
+        self.registration_category.default_amount = Decimal('100.00')
+        self.registration_category.save(update_fields=['default_amount'])
 
-        self.monthly_category = AssessmentCategory.objects.create(
-            code='monthly-dues',
-            name='Monthly Dues',
-            description='Monthly association dues',
-            default_amount=Decimal('500.00'),
-            frequency='MONTHLY',
-            is_active=True
-        )
+        self.monthly_category = AssessmentCategory.objects.get(code='monthly-fee')
+        self.monthly_category.default_amount = Decimal('200.00')
+        self.monthly_category.save(update_fields=['default_amount'])
 
         self.period_start = date.today().replace(day=1)
 
@@ -100,7 +92,7 @@ class ClientAssessmentRulesTests(APITestCase):
 
         self.assertEqual(
             Decimal(response.data['amount']),
-            Decimal('1000.00')
+            Decimal('100.00')
         )
 
         self.assertEqual(

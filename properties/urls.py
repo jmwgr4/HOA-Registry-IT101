@@ -56,13 +56,6 @@ urlpatterns = [
         name='end_assignment'
     ),
 
-    # Add occupant to an active assignment
-    path(
-        '<int:pk>/occupants/add/',
-        views.occupant_create,
-        name='add_occupant'
-    ),
-
     # Designate current heir
     path(
         '<int:pk>/occupants/<int:occupant_id>/designate-heir/',
